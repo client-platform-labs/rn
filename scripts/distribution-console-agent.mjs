@@ -43,8 +43,23 @@ const { listInstallableCandidates, loadRegistry } = await import(
 function audit(entry) {
   const dir = path.join(projectRoot, ".rn/delivery");
   mkdirSync(dir, { recursive: true });
-  const line = `${JSON.stringify({ ts: new Date().toISOString(), ...entry })}\n`;
+  const payload = { ts: new Date().toISOString(), ...entry };
+  const line = `${JSON.stringify(payload)}\n`;
   appendFileSync(path.join(dir, "install-audit.jsonl"), line);
+  // Optional dual-write to CP HTTP (#394) when RN_CP_URL is set.
+  const cp = process.env.RN_CP_URL?.replace(/\/$/, "");
+  if (cp) {
+    const headers = { "content-type": "application/json" };
+    const token = process.env.RN_CP_TOKEN;
+    if (token) headers.authorization = `Bearer ${token}`;
+    fetch(`${cp}/v1/install-audit`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(payload),
+    }).catch((err) => {
+      console.error(`distribution-console-agent: CP audit POST failed: ${err}`);
+    });
+  }
   return line.trim();
 }
 

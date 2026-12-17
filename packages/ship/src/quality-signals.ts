@@ -130,3 +130,20 @@ export async function runSignalClear(options: { cwd: string }): Promise<void> {
     ),
   );
 }
+
+/** Clear all signals, or only those for a business_module when provided. */
+export function clearQualitySignals(
+  projectRoot: string,
+  opts?: { module?: string },
+): { cleared: number; remaining: number } {
+  const store = loadQualitySignals(projectRoot);
+  const before = store.signals.length;
+  if (!opts?.module?.trim()) {
+    saveQualitySignals(projectRoot, emptyQualitySignalStore());
+    return { cleared: before, remaining: 0 };
+  }
+  const mod = opts.module.trim();
+  const kept = store.signals.filter((s) => s.business_module !== mod);
+  saveQualitySignals(projectRoot, { schemaVersion: 1, signals: kept });
+  return { cleared: before - kept.length, remaining: kept.length };
+}

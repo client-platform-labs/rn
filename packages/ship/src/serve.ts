@@ -53,6 +53,18 @@ import {
 import { pickCandidate } from "./release-shared.js";
 import { resolveRegistryBackend } from "./registry-backend.js";
 import { assertPortServesProject } from "./port-identity.js";
+import {
+  appendInstallEvent,
+  listCpAuditEvents,
+  listInstallEvents,
+} from "./ops-events.js";
+import {
+  appendQualitySignal,
+  clearQualitySignals,
+  loadQualitySignals,
+  parseSignalKind,
+} from "./quality-signals.js";
+import { createQualitySignal } from "@client-platform/core";
 import { createLocalDirectoryArtifactStore } from "./artifact-store.js";
 import { DeliveryError, EXIT_FAIL, resolveProjectRoot } from "./util.js";
 import {
@@ -1346,6 +1358,159 @@ export function createControlPlane(options: {
         return;
       },
     },
+    // ── Ops console closed-loop (#394 / #388) ───────────────────────────
+    {
+      method: "GET",
+      path: "/v1/install-audit",
+      role: "public",
+      handler: async (ctx: CpRouteContext) => {
+        const { res, url, projectRoot } = ctx;
+        const digest = url.searchParams.get("digest") ?? undefined;
+        const limitRaw = url.searchParams.get("limit");
+        const limit = limitRaw ? Number(limitRaw) : undefined;
+        const events = listInstallEvents(projectRoot, {
+          digest: digest || undefined,
+          limit: Number.isFinite(limit) ? limit : undefined,
+        });
+        sendJson(res, 200, { events, items: events });
+        return;
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/install-audit",
+      role: "mutate",
+      handler: async (ctx: CpRouteContext) => {
+        const { res, url, projectRoot } = ctx;
+        const raw = await ctx.readBody();
+        const body = raw ? (parseJsonRequest(raw) as Record<string, unknown>) : {};
+        const event = appendInstallEvent(projectRoot, body);
+        ctx.audit({
+          method: "POST",
+          path: url.pathname,
+          actor: ctx.role,
+          outcome: "ok",
+          detail: `digest=${event.digest} result=${event.result}`,
+        });
+        sendJson(res, 200, { ok: true, action: "install_audit", event });
+        return;
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/quality-signals",
+      role: "public",
+      handler: async (ctx: CpRouteContext) => {
+        const { res, url, projectRoot } = ctx;
+        const moduleId = url.searchParams.get("module")?.trim();
+        const store = loadQualitySignals(projectRoot);
+        const signals = moduleId
+          ? store.signals.filter((s) => s.business_module === moduleId)
+          : store.signals;
+        sendJson(res, 200, {
+          schemaVersion: store.schemaVersion,
+          signals,
+          items: signals,
+        });
+        return;
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/quality-signals",
+      role: "mutate",
+      handler: async (ctx: CpRouteContext) => {
+        const { res, url, projectRoot } = ctx;
+        const raw = await ctx.readBody();
+        const body = raw
+          ? (parseJsonRequest(raw) as {
+              business_module?: string;
+              module?: string;
+              update_id?: string;
+              kind?: string;
+              detail?: string;
+              digest?: string;
+              artifact_digest?: string;
+              release_id?: string;
+            })
+          : {};
+        const business_module = (body.business_module ?? body.module ?? "").trim();
+        const update_id = (body.update_id ?? "").trim();
+        if (!business_module || !update_id || !body.kind?.trim()) {
+          throw new DeliveryError(
+            "POST /v1/quality-signals: business_module, update_id, kind required",
+            EXIT_FAIL,
+          );
+        }
+        const signal = createQualitySignal({
+          kind: parseSignalKind(body.kind),
+          business_module,
+          update_id,
+          detail: body.detail,
+          artifact_digest: (body.digest ?? body.artifact_digest)?.trim() || undefined,
+          release_id: body.release_id?.trim() || undefined,
+        });
+        const store = appendQualitySignal(projectRoot, signal);
+        ctx.audit({
+          method: "POST",
+          path: url.pathname,
+          actor: ctx.role,
+          outcome: "ok",
+          detail: `module=${business_module} kind=${body.kind}`,
+        });
+        sendJson(res, 200, {
+          ok: true,
+          action: "quality_signal_record",
+          signal,
+          total: store.signals.length,
+        });
+        return;
+      },
+    },
+    {
+      method: "POST",
+      path: "/v1/quality-signals/clear",
+      role: "mutate",
+      handler: async (ctx: CpRouteContext) => {
+        const { res, url, projectRoot } = ctx;
+        const raw = await ctx.readBody();
+        const body = raw
+          ? (parseJsonRequest(raw) as { module?: string; business_module?: string })
+          : {};
+        const moduleId = (body.module ?? body.business_module)?.trim();
+        const result = clearQualitySignals(projectRoot, {
+          module: moduleId || undefined,
+        });
+        ctx.audit({
+          method: "POST",
+          path: url.pathname,
+          actor: ctx.role,
+          outcome: "ok",
+          detail: moduleId ? `module=${moduleId}` : "all",
+        });
+        sendJson(res, 200, {
+          ok: true,
+          action: "quality_signals_clear",
+          ...result,
+        });
+        return;
+      },
+    },
+    {
+      method: "GET",
+      path: "/v1/audit",
+      role: "public",
+      handler: async (ctx: CpRouteContext) => {
+        const { res, url, projectRoot } = ctx;
+        const limitRaw = url.searchParams.get("limit");
+        const limit = limitRaw ? Number(limitRaw) : undefined;
+        const events = listCpAuditEvents(projectRoot, {
+          limit: Number.isFinite(limit) ? limit : undefined,
+        });
+        sendJson(res, 200, { events, items: events });
+        return;
+      },
+    },
   ];
 
   /** Per-request context handed to a route handler. */
@@ -1482,6 +1647,9 @@ function printBanner(handle: ControlPlaneHandle, label: string): void {
   console.error("  GET  /  (thin CP Web console)");
   console.error(
     "  GET  /portal/ | /portal/host | /portal/js | /portal/install/:digest  (ops portal)",
+  );
+  console.error(
+    "  GET|POST /v1/install-audit · GET|POST /v1/quality-signals · POST /v1/quality-signals/clear · GET /v1/audit",
   );
   console.error("  GET  /v1/candidates?lane=  (host APK + download_url)");
   console.error("  GET  /v1/artifacts/:digest  (Map E host download)");

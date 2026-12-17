@@ -155,10 +155,10 @@ GitHub 父图 [#383](https://github.com/client-platform-labs/rn/issues/383) · �
 |------|------|--------|
 | 安装页 | `GET /portal/install/:digest`（原型已有） | 无 |
 | iOS manifest | `GET /v1/install-manifest/:digest.plist` | 无 |
-| 装机审计 | `GET|POST /v1/install-audit` | `install_events` |
-| Quality | `GET|POST` · clear `/v1/quality-signals` | `quality_signals` |
-| CP 审计查询 | `GET /v1/audit` | `cp_audit_events` |
-| Agent | v1 文档可为 USB 旁路 + 写 audit；远程拉包二期 | — |
+| 装机审计 | `GET|POST /v1/install-audit` | v1：`.rn/delivery/install-audit.jsonl`（migration 002 表为目标） |
+| Quality | `GET|POST /v1/quality-signals` · `POST /v1/quality-signals/clear` | v1：`quality-signals.json`（与 CLI `ship signal` 同 store） |
+| CP 审计查询 | `GET /v1/audit` | v1：`cp-audit.log` |
+| Agent | USB 旁路写 jsonl；可选 `RN_CP_URL` 双写 POST `/v1/install-audit`；远程拉包二期 | — |
 
 **字段级 OpenAPI：** 不挡本规格；权威实现以 `packages/ship/src/serve.ts` + 上表为准；独立 OpenAPI 章列入**实现图**可选交付。
 
@@ -224,7 +224,8 @@ GitHub 父图 [#383](https://github.com/client-platform-labs/rn/issues/383) · �
 - [x] sqlite+postgres 成对 migration 可自动化（#385）  
 - [x] 浅色可评审原型：总览 / 壳台 / 离线包台（#389–#391）  
 - [x] 本规格可交接（#392）  
-- [ ] **实现图**（audit/quality HTTP 接线、plist、Agent 升格、可选 OpenAPI）— **另 chart，本图不预开**
+- [x] **实现图 #394**（install-audit / quality-signals / audit HTTP + Agent 可选双写）— 进行中/接线完成见子票  
+- [ ] iOS plist · SQLite 表运行时应用 · 可选 OpenAPI — 后续子票
 
 ---
 
