@@ -22,10 +22,10 @@ import {
 
 const SERVE_SRC = path.resolve(import.meta.dirname, "../src/serve.ts");
 
-/** Route count before the table existed (one `req.method ===` per path). */
-const ROUTES_BEFORE_C3 = 34;
-/** Mutating (bearer + role) routes before the table existed (14 requireCpAuth sites). */
-const MUTATE_ROUTES_BEFORE_C3 = 14;
+/** Route count baseline (C3 + ops audit/quality + iOS plist #394). */
+const ROUTES_BEFORE_C3 = 41;
+/** Mutating routes (C3 14 + install-audit POST + quality POST + quality clear). */
+const MUTATE_ROUTES_BEFORE_C3 = 17;
 
 function makeProject(): string {
   const root = mkdtempSync(path.join(os.tmpdir(), "cp-routes-"));
@@ -97,7 +97,7 @@ function auditLog(handle: ControlPlaneHandle): string {
 }
 
 describe("CP route table (C3 / #258)", () => {
-  it("declares every route as data: 34 routes, 14 of them policy-gated", async () => {
+  it("declares every route as data: 41 routes, 17 of them policy-gated", async () => {
     const root = makeProject();
     let handle: ControlPlaneHandle | undefined;
     try {
@@ -122,9 +122,12 @@ describe("CP route table (C3 / #258)", () => {
       const mutatePaths = mutate.map((r) => `${r.method} ${String(r.path)}`).sort();
       assert.deepEqual(mutatePaths, [
         "POST /v1/block",
+        "POST /v1/install-audit",
         "POST /v1/kill",
         "POST /v1/pause",
         "POST /v1/promote",
+        "POST /v1/quality-signals",
+        "POST /v1/quality-signals/clear",
         "POST /v1/resume",
         "POST /v1/rollout/advance",
         "POST /v1/rollout/pause",
