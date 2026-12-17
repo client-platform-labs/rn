@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>发布台 Admin · 总览</title>
+  <link rel="stylesheet" href="theme.css" />
+</head>
+<body data-page="overview">
+  <script src="chrome.js"></script>
+  <div class="head">
+    <div class="head-inner">
+      <div>
+        <div class="crumb">运维管理后台 / 总览</div>
+        <h1>发布台总览</h1>
+        <p class="desc">确认服务与仓位，再进入壳装包或离线包发版。本页只读。</p>
+      </div>
+      <button type="button" class="primary">刷新</button>
+    </div>
+  </div>
+  <div class="main">
+    <div class="verdict ok">
+      <h2 style="margin:0 0 0.3rem;font-size:1.05rem">服务正常（示意）</h2>
+      <p class="hint" style="margin:0">可进入壳装包或离线包发版继续操作。</p>
+    </div>
+    <div class="panel">
+      <div class="panel-hd"><h2>进入工作台</h2></div>
+      <div class="panel-bd">
+        <div class="grid2">
+          <a class="cta" href="host.html"><strong>壳装包台</strong><span>宿主 APK/IPA：列表、下载、安装页、装机审计</span></a>
+          <a class="cta" href="js.html"><strong>离线包发版台</strong><span>晋级、灰度、紧急控制、质量信号</span></a>
+        </div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-hd"><h2>交接提示</h2></div>
+      <div class="panel-bd">
+        <div class="grid2">
+          <a class="cta" href="host.html"><strong>新宿主已进预发</strong><span>预发壳 2 · 去装测</span></a>
+          <a class="cta" href="js.html"><strong>预发有可发 JS</strong><span>模块 home · 去晋级 / 开灰度</span></a>
+        </div>
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="panel">
+        <div class="panel-hd"><h2>预发 / 生产数量</h2></div>
+        <div class="panel-bd flush">
+          <table>
+            <thead><tr><th>环境</th><th>壳</th><th>离线包</th></tr></thead>
+            <tbody>
+              <tr><td>预发</td><td>2</td><td>3</td></tr>
+              <tr><td>生产</td><td>1</td><td>2</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-hd"><h2>建议下一步</h2></div>
+        <div class="panel-bd">
+          <ol style="margin:0;padding-left:1.2rem">
+            <li>装壳 → 打开壳装包台</li>
+            <li>发 JS / 灰度 → 打开离线包发版台</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-hd"><h2>进行中的灰度</h2></div>
+      <div class="panel-bd flush">
+        <table>
+          <thead><tr><th>模块</th><th>阶段</th><th>比例</th><th>标识</th></tr></thead>
+          <tbody>
+            <tr><td>home</td><td>放量中</td><td>10%</td><td class="mono">home-3.1.0</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <p class="note">数据模型：docs/ops-admin/DATA-MODEL.md · 交互合同：docs/ops-admin/UI-IA.md</p>
+  </div>
+</body>
+</html>

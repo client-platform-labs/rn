@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>发布台 Admin · 壳装包</title>
+  <link rel="stylesheet" href="theme.css" />
+</head>
+<body data-page="host">
+  <script src="chrome.js"></script>
+  <div class="head">
+    <div class="head-inner">
+      <div>
+        <div class="crumb"><a href="index.html">总览</a> / 壳装包</div>
+        <h1>壳装包台</h1>
+        <p class="desc">预发与生产宿主包：下载、安装页、装机命令与审计。构建与宿主晋级走 CLI。</p>
+      </div>
+      <button type="button" class="primary">刷新</button>
+    </div>
+  </div>
+  <div class="main">
+    <div class="stats">
+      <div class="stat"><div class="l">全部宿主包</div><div class="n">3</div></div>
+      <div class="stat"><div class="l">预发</div><div class="n">2</div></div>
+      <div class="stat"><div class="l">生产</div><div class="n">1</div></div>
+      <div class="stat"><div class="l">Android</div><div class="n">3</div></div>
+    </div>
+    <div class="layout">
+      <div class="panel">
+        <div class="panel-hd">
+          <h2>安装包列表</h2>
+          <div style="display:flex;gap:0.4rem;align-items:center;font-size:12px;color:var(--muted)">
+            <label>环境 <select><option>预发</option><option>生产</option><option>全部</option></select></label>
+            <label>平台 <select><option>全部</option><option>Android</option><option>iOS</option></select></label>
+            <input placeholder="搜索" style="min-width:8rem" />
+          </div>
+        </div>
+        <div class="panel-bd flush">
+          <table>
+            <thead><tr><th>环境</th><th>平台</th><th>名称</th><th>摘要</th><th>文件</th></tr></thead>
+            <tbody id="rows">
+              <tr class="sel" data-id="1">
+                <td><span class="pill staging">预发</span></td>
+                <td><span class="pill plat">android</span></td>
+                <td>host-1.4.0-rc.2</td>
+                <td class="mono">a1b2c3d4e5…</td>
+                <td class="mono">app-release.apk</td>
+              </tr>
+              <tr data-id="2">
+                <td><span class="pill staging">预发</span></td>
+                <td><span class="pill plat">android</span></td>
+                <td>host-1.4.0-rc.1</td>
+                <td class="mono">f6e5d4c3b2…</td>
+                <td class="mono">app-release.apk</td>
+              </tr>
+              <tr data-id="3">
+                <td><span class="pill production">生产</span></td>
+                <td><span class="pill plat">android</span></td>
+                <td>host-1.3.9</td>
+                <td class="mono">9988776655…</td>
+                <td class="mono">app-release.apk</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div>
+        <div class="panel">
+          <div class="panel-hd"><h2>操作</h2></div>
+          <div class="panel-bd" id="detail">
+            <div style="font-weight:600;margin-bottom:0.65rem">host-1.4.0-rc.2</div>
+            <div class="kv">
+              <div class="k">环境</div><div><span class="pill staging">预发</span></div>
+              <div class="k">平台</div><div>android</div>
+              <div class="k">摘要</div><div class="mono">a1b2c3d4e5…</div>
+              <div class="k">指纹</div><div class="mono">fp-87ab…</div>
+            </div>
+            <div class="actions">
+              <button type="button" class="primary">下载安装包</button>
+              <button type="button">打开安装页 / 扫码</button>
+              <button type="button">复制装机命令</button>
+            </div>
+            <pre class="cli">curl -fsSL -o /tmp/host.apk '&lt;blob-url&gt;'
+adb install -r /tmp/host.apk</pre>
+            <p class="hint">壳运维不在此页一键晋级。稳定后：<code>ship promote --digest …</code></p>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-hd"><h2>装机审计</h2></div>
+          <div class="panel-bd flush">
+            <table>
+              <thead><tr><th>时间</th><th>结果</th><th>设备</th></tr></thead>
+              <tbody>
+                <tr><td class="mono">12-17 17:02</td><td>success</td><td class="mono">emulator-5554</td></tr>
+                <tr><td class="mono">12-17 16:40</td><td>dry_run</td><td class="mono">—</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="note">选中行高亮右抽屉；无「晋级到生产」主按钮（#411）。表：candidates + install_events。</p>
+  </div>
+  <script>
+    document.querySelectorAll("#rows tr").forEach((tr) => {
+      tr.onclick = () => {
+        document.querySelectorAll("#rows tr").forEach((x) => x.classList.remove("sel"));
+        tr.classList.add("sel");
+      };
+    });
+  </script>
+</body>
+</html>
