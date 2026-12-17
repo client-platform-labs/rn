@@ -10,11 +10,11 @@ node /path/to/rn/packages/ship/bin/ship.mjs cp-serve --port 4040
 open http://127.0.0.1:4040/portal/
 ```
 
-- `/portal/` · `/portal/overview` — 总览（health / ready / service / lanes / rollouts）
-- `/portal/host` — 壳运维装包台
-- `/portal/js` — 离线包运维发版台
+- `/portal/` — **先看这**：服务是否正常、预发/生产包数量、建议下一步（白话）
+- `/portal/host` — 壳（安装包）列表与装测；忽略页内「演示」按钮
+- `/portal/js` — 离线包版本、灰度与晋级；打包签名仍用 CLI
 
-鉴权：未设 `RN_CP_TOKEN` 时读路由公开；若开启，顶栏 Bearer 与 env 一致（localStorage，勿硬编码）。
+鉴权：未设 `RN_CP_TOKEN` 时读操作一般可直接用；若开启，顶栏「访问令牌」与 env 一致即可。
 
 ## 角色对照
 

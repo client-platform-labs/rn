@@ -43,7 +43,7 @@ try {
     "GET /portal/ overview",
     overviewHtml.includes("portal-live.js") &&
       overviewHtml.includes("portal-chrome.js") &&
-      overviewHtml.includes("发布部署总览"),
+      (overviewHtml.includes("发布台") || overviewHtml.includes("今天状态")),
   );
 
   const hostHtml = await (await fetch(`${base}/portal/host`)).text();

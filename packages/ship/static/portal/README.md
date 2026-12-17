@@ -13,14 +13,14 @@ node packages/ship/bin/ship.mjs cp-serve --port 4040 --host 127.0.0.1
 
 浏览器打开：
 
-| URL | 角色 | 内容 |
-|-----|------|------|
-| http://127.0.0.1:4040/portal/ | 平台运维 | 总览：health / ready / service / lane / rollouts |
-| http://127.0.0.1:4040/portal/host | 壳运维 | 宿主候选、装测、promote（已有 API） |
-| http://127.0.0.1:4040/portal/js | 离线包运维 | JS 候选、灰度、promote / kill |
-| http://127.0.0.1:4040/portal/shell-bundle-relation.html | 共同 | 壳↔包关系图 |
+| URL | 谁用 | 一句话 |
+|-----|------|--------|
+| http://127.0.0.1:4040/portal/ | 所有人先看 | 服务正不正常、预发/生产有多少包、下一步去哪 |
+| http://127.0.0.1:4040/portal/host | 壳运维 | 可装的宿主包列表与装测说明（忽略「演示」按钮） |
+| http://127.0.0.1:4040/portal/js | 离线包运维 | 模块版本、灰度与晋级（忽略「演示」按钮） |
+| http://127.0.0.1:4040/portal/shell-bundle-relation.html | 联调 | 壳与离线包依赖关系 |
 
-可选：`RN_CP_TOKEN=dev` 启鉴权时，顶栏 Bearer 填同一值（存 localStorage），或 `?token=…` 一次写入。
+可选：服务器设了 `RN_CP_TOKEN` 时，顶栏「访问令牌」填同一值；本地未开鉴权可留空。
 
 ## 信息架构
 

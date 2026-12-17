@@ -101,19 +101,19 @@
     root.className = "pc-chrome";
     root.innerHTML = `
       <div class="pc-nav">
-        <span class="pc-brand">CP 发布台</span>
-        <a href="/portal/" data-page="overview" class="${page === "overview" ? "on" : ""}">总览</a>
-        <a href="/portal/host" data-page="host" class="${page === "host" ? "on" : ""}">壳 Host</a>
-        <a href="/portal/js" data-page="js" class="${page === "js" ? "on" : ""}">离线包 JS</a>
-        <a href="/portal/shell-bundle-relation.html" data-page="relation" class="${page === "relation" ? "on" : ""}">壳↔包</a>
+        <span class="pc-brand">发布台</span>
+        <a href="/portal/" data-page="overview" class="${page === "overview" ? "on" : ""}">总览（先看这）</a>
+        <a href="/portal/host" data-page="host" class="${page === "host" ? "on" : ""}">壳（安装包）</a>
+        <a href="/portal/js" data-page="js" class="${page === "js" ? "on" : ""}">离线包（JS）</a>
+        <a href="/portal/shell-bundle-relation.html" data-page="relation" class="${page === "relation" ? "on" : ""}">壳与包关系</a>
       </div>
       <div class="pc-auth">
-        <label for="pc-token">Bearer</label>
-        <input id="pc-token" type="password" autocomplete="off" placeholder="RN_CP_TOKEN（本地可空）" />
+        <label for="pc-token">访问令牌</label>
+        <input id="pc-token" type="password" autocomplete="off" placeholder="一般可留空；服务器开了 RN_CP_TOKEN 时再填" />
         <button type="button" id="pc-token-save">保存</button>
         <button type="button" id="pc-token-clear">清除</button>
         <span class="pc-status" id="pc-auth-status"></span>
-        <span class="pc-hint">写入 localStorage；不硬编码密钥。CP 未开 token 时可留空。</span>
+        <span class="pc-hint">只在要做晋级/灰度等写操作且服务器要求令牌时填写。</span>
       </div>
     `;
     document.body.insertBefore(root, document.body.firstChild);
@@ -139,8 +139,8 @@
       global.dispatchEvent(new CustomEvent("portal-token-change"));
     });
 
-    if (getToken()) paintStatus("token 已载入", "ok");
-    else paintStatus("无 token（公开读路由仍可用）", "warn");
+    if (getToken()) paintStatus("已保存令牌", "ok");
+    else paintStatus("未填令牌（只读通常仍可用）", "warn");
   }
 
   if (document.readyState === "loading") {
