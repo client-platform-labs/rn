@@ -8,104 +8,114 @@
   <script src="/portal/portal-live.js"></script>
   <style>
     :root {
-      --bg: #0b0f14; --panel: #141b24; --panel2: #1a2330; --text: #e8eef5;
-      --muted: #8494a7; --line: #263041; --ok: #3d9a6a; --warn: #c4a035;
-      --danger: #c45c5c; --accent: #4a8fd4;
+      --bg: #f4f6f8; --surface: #fff; --text: #1a2332; --muted: #5c6b7a;
+      --line: #d8dee6; --ok: #0d7a45; --ok-bg: #e8f6ee; --warn: #9a6b00;
+      --warn-bg: #fff6e0; --danger: #b42318; --danger-bg: #fef3f2;
+      --accent: #1a5fb4; --accent-soft: #e8f1fb;
+      --shadow: 0 1px 2px rgba(16,24,40,.06);
+      --font: "IBM Plex Sans", "PingFang SC", sans-serif;
+      --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
     }
     * { box-sizing: border-box; }
-    body { margin: 0; font: 14px/1.5 "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif; background: var(--bg); color: var(--text); }
-    header.app {
-      display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
-      padding: 1rem 1.25rem; border-bottom: 1px solid var(--line); background: var(--panel);
-      align-items: flex-start;
+    body { margin: 0; font: 14px/1.5 var(--font); background: var(--bg); color: var(--text); }
+    .page-head {
+      background: var(--surface); border-bottom: 1px solid var(--line);
+      padding: 1.1rem 1.5rem; box-shadow: var(--shadow);
     }
-    header h1 { margin: 0; font-size: 1.15rem; font-weight: 600; }
-    header .sub { color: var(--muted); font-size: 0.85rem; margin-top: 0.35rem; max-width: 40rem; }
+    .page-head-inner {
+      max-width: 1100px; margin: 0 auto;
+      display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; align-items: flex-start;
+    }
+    h1 { margin: 0; font-size: 1.35rem; font-weight: 600; }
+    .desc { margin: 0.4rem 0 0; color: var(--muted); font-size: 0.9rem; max-width: 36rem; }
     button {
-      appearance: none; border: 1px solid var(--line); background: var(--panel2); color: var(--text);
-      padding: 0.4rem 0.75rem; border-radius: 4px; cursor: pointer; font: inherit;
+      appearance: none; border: 1px solid #c5ced8; background: #fff; color: var(--text);
+      border-radius: 6px; padding: 0.4rem 0.8rem; font: inherit; cursor: pointer; min-height: 34px;
     }
-    button:hover { border-color: var(--accent); }
     button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-    .main { padding: 1.1rem 1.25rem 2.5rem; max-width: 960px; }
+    .main { max-width: 1100px; margin: 0 auto; padding: 1.15rem 1.5rem 2.5rem; }
     .verdict {
-      border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.1rem; margin-bottom: 1rem;
-      background: var(--panel);
+      border: 1px solid var(--line); border-radius: 8px; padding: 1rem 1.1rem;
+      margin-bottom: 1rem; background: var(--surface); box-shadow: var(--shadow);
     }
-    .verdict.ok { border-color: #2f6b4a; background: #102018; }
-    .verdict.bad { border-color: #6b2f2f; background: #2a1515; }
-    .verdict.warn { border-color: #6b5a20; background: #221c10; }
-    .verdict h2 { margin: 0 0 0.35rem; font-size: 1.05rem; }
+    .verdict.ok { background: var(--ok-bg); border-color: #abe2c3; }
+    .verdict.warn { background: var(--warn-bg); border-color: #f5e0a8; }
+    .verdict.bad { background: var(--danger-bg); border-color: #fecdca; }
+    .verdict h2 { margin: 0 0 0.3rem; font-size: 1.05rem; }
     .verdict p { margin: 0; color: var(--muted); font-size: 0.9rem; }
     .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem; }
     @media (max-width: 800px) { .grid2 { grid-template-columns: 1fr; } }
-    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 1rem; margin-bottom: 0.85rem; }
-    .card h3 { margin: 0 0 0.65rem; font-size: 0.95rem; font-weight: 600; }
-    .card .lead { color: var(--muted); font-size: 0.85rem; margin: -0.25rem 0 0.75rem; }
-    .steps { margin: 0; padding-left: 1.2rem; }
-    .steps li { margin: 0.35rem 0; }
-    .big-num { font-size: 1.75rem; font-weight: 650; font-variant-numeric: tabular-nums; }
-    .muted { color: var(--muted); font-size: 0.85rem; }
-    .pill { display: inline-block; padding: 0.12rem 0.5rem; border-radius: 999px; font-size: 0.75rem; border: 1px solid var(--line); }
-    .pill.ok { color: var(--ok); border-color: #2f6b4a; }
-    .pill.bad { color: var(--danger); border-color: #6b2f2f; }
-    .pill.warn { color: var(--warn); border-color: #6b5a20; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-    th, td { text-align: left; padding: 0.45rem 0.35rem; border-bottom: 1px solid var(--line); vertical-align: top; }
-    th { color: var(--muted); font-weight: 500; font-size: 0.8rem; }
+    .card {
+      background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+      padding: 1rem; margin-bottom: 0.85rem; box-shadow: var(--shadow);
+    }
+    .card h3 { margin: 0 0 0.5rem; font-size: 0.95rem; }
+    .lead { color: var(--muted); font-size: 0.86rem; margin: -0.15rem 0 0.75rem; }
     .cta {
       display: block; text-decoration: none; color: inherit;
-      border: 1px solid var(--line); border-radius: 10px; padding: 0.9rem 1rem; background: var(--panel2);
+      border: 1px solid var(--line); border-radius: 8px; padding: 0.9rem 1rem; background: #fafbfc;
     }
-    .cta:hover { border-color: var(--accent); }
-    .cta strong { display: block; font-size: 0.95rem; margin-bottom: 0.25rem; }
-    .cta span { color: var(--muted); font-size: 0.82rem; }
-    .row-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
-    details.tech { margin-top: 0.75rem; }
-    details.tech summary { cursor: pointer; color: var(--muted); font-size: 0.82rem; }
-    .mono { font-family: ui-monospace, Menlo, monospace; font-size: 0.78rem; word-break: break-all; }
-    .err { color: #f0c0c0; background: #2a1515; border: 1px solid #6b2f2f; border-radius: 8px; padding: 0.75rem; margin-bottom: 0.85rem; }
+    .cta:hover { border-color: #9dc0e8; background: var(--accent-soft); }
+    .cta strong { display: block; margin-bottom: 0.25rem; color: var(--accent); }
+    .cta span { color: var(--muted); font-size: 0.85rem; }
+    .big-num { font-size: 1.6rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 0.5rem 0.35rem; border-bottom: 1px solid var(--line); }
+    th { color: var(--muted); font-weight: 500; font-size: 12px; }
+    .pill {
+      display: inline-block; padding: 0.1rem 0.45rem; border-radius: 999px; font-size: 12px;
+    }
+    .pill.ok { background: var(--ok-bg); color: var(--ok); }
+    .pill.bad { background: var(--danger-bg); color: var(--danger); }
+    .mono { font-family: var(--mono); font-size: 12px; word-break: break-all; }
     pre.cli {
-      background: #0e1319; border: 1px solid var(--line); border-radius: 8px;
-      padding: 0.75rem; overflow: auto; font: 0.78rem/1.45 ui-monospace, Menlo, monospace; color: #c8d4e0; margin: 0.5rem 0 0;
+      background: #f8fafc; border: 1px solid var(--line); border-radius: 6px;
+      padding: 0.75rem; overflow: auto; font: 12px/1.45 var(--mono); margin: 0.4rem 0 0;
     }
+    .err {
+      background: var(--danger-bg); border: 1px solid #fecdca; color: #7a271a;
+      border-radius: 8px; padding: 0.75rem 1rem; margin-bottom: 0.85rem;
+    }
+    .steps { margin: 0; padding-left: 1.2rem; }
+    .steps li { margin: 0.35rem 0; }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+    details summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; }
   </style>
 </head>
 <body>
-  <header class="app">
-    <div>
-      <h1>发布台 · 今天状态如何？</h1>
-      <div class="sub">先看服务是否正常、预发/生产各有多少壳和离线包，再按角色进对应工作台。本页只读；构建与签名仍用命令行。</div>
+  <div class="page-head">
+    <div class="page-head-inner">
+      <div>
+        <h1>发布台总览</h1>
+        <p class="desc">先确认服务是否正常、预发/生产有多少包，再进入对应工作台。本页只读。</p>
+      </div>
+      <div style="display:flex;gap:0.5rem;align-items:center;">
+        <label class="muted"><input type="checkbox" id="auto-refresh" checked /> 每 15 秒刷新</label>
+        <button type="button" class="primary" id="btn-refresh">刷新</button>
+      </div>
     </div>
-    <div class="row-actions">
-      <button type="button" class="primary" id="btn-refresh">刷新状态</button>
-      <label class="muted"><input type="checkbox" id="auto-refresh" checked /> 每 15 秒自动刷新</label>
-    </div>
-  </header>
+  </div>
   <div class="main">
-    <div id="global-err" hidden class="err"></div>
+    <div id="global-err" class="err" hidden></div>
     <div id="verdict" class="verdict"></div>
-
     <div class="card">
-      <h3>我该进哪一页？</h3>
-      <p class="lead">按你的职责点进去即可；不必先懂 API 名。</p>
+      <h3>进入工作台</h3>
+      <p class="lead">按职责选择；不必先了解接口名称。</p>
       <div class="grid2">
         <a class="cta" href="/portal/host">
           <strong>壳装包台</strong>
-          <span>真实可装 APK/IPA 列表 → 下载 / 复制 adb 命令。无演示数据。</span>
+          <span>宿主 APK/IPA：列表、下载、装机命令、晋级生产。</span>
         </a>
         <a class="cta" href="/portal/js">
-          <strong>离线包（JS）工作台</strong>
-          <span>看模块版本、预发/生产、灰度与晋级。签名与打包用命令行。</span>
+          <strong>离线包工作台</strong>
+          <span>JS/OTA：模块版本、灰度与晋级（页面仍在收口中）。</span>
         </a>
       </div>
     </div>
-
     <div class="grid2">
       <div class="card" id="lane-card"></div>
       <div class="card" id="next-card"></div>
     </div>
-
     <div class="card" id="rollout-card"></div>
     <div class="card" id="cli-card"></div>
     <div class="card" id="tech-card"></div>
@@ -113,24 +123,12 @@
   <script>
 (function () {
   const el = (id) => document.getElementById(id);
-
   function esc(s) {
-    return String(s ?? "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;");
+    return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
   }
-
   function phaseZh(phase) {
-    const map = {
-      canary: "金丝雀",
-      rolling: "放量中",
-      full: "已全量",
-      paused: "已暂停",
-    };
-    return map[phase] || phase || "—";
+    return ({ canary: "金丝雀", rolling: "放量中", full: "已全量", paused: "已暂停" })[phase] || phase || "—";
   }
-
   function render(snap) {
     const errBox = el("global-err");
     const h = snap.health.ok ? snap.health.data : null;
@@ -144,11 +142,10 @@
 
     if (cpDown) {
       errBox.hidden = false;
-      errBox.innerHTML =
-        "连不上发布服务。请在<strong>应用工程目录</strong>重新启动，例如：<br><code class=\"mono\">cd /Users/xuwei/Work/code/tiangong-host && node /Users/xuwei/Work/client-platform-labs/rn/packages/ship/bin/ship.mjs cp-serve --port 4040</code>";
+      errBox.innerHTML = "连不上发布服务。请在应用工程目录启动：<br><code class=\"mono\">cd /Users/xuwei/Work/code/tiangong-host && node /Users/xuwei/Work/client-platform-labs/rn/packages/ship/bin/ship.mjs cp-serve --port 4040</code>";
     } else if (snap.health.status === 401 || snap.service.status === 401) {
       errBox.hidden = false;
-      errBox.textContent = "需要访问令牌：在页面顶部「访问令牌」填入与服务器 RN_CP_TOKEN 相同的值，点保存后再刷新。";
+      errBox.textContent = "需要访问令牌：在顶部填写后刷新。";
     } else {
       errBox.hidden = true;
     }
@@ -156,148 +153,84 @@
     const verdict = el("verdict");
     if (cpDown) {
       verdict.className = "verdict bad";
-      verdict.innerHTML = "<h2>发布服务未连通</h2><p>先把本地 cp-serve 拉起来，再看本页。</p>";
+      verdict.innerHTML = "<h2>发布服务未连通</h2><p>先启动本地服务，再使用本台。</p>";
     } else if (notReady) {
       verdict.className = "verdict warn";
-      verdict.innerHTML =
-        "<h2>服务在跑，但数据目录未就绪</h2><p>常见原因：缺少注册表或制品目录不可写。检查应用仓下的 <code>.rn/delivery/</code>。</p>";
+      verdict.innerHTML = "<h2>服务在跑，数据目录未就绪</h2><p>检查应用仓 <code>.rn/delivery/</code> 是否存在且可写。</p>";
     } else if (emptyAll) {
       verdict.className = "verdict warn";
-      verdict.innerHTML =
-        "<h2>服务正常，但还没有任何可发布制品</h2><p>这是空仓状态，不是故障。壳运维先 <code>ship build</code> / <code>ship release</code>；离线包运维先 <code>ship update</code> → <code>sign</code> → <code>release</code>。</p>";
+      verdict.innerHTML = "<h2>服务正常，暂无制品</h2><p>空仓不是故障。请先 <code>ship release</code> 写入预发。</p>";
     } else {
       verdict.className = "verdict ok";
-      verdict.innerHTML =
-        "<h2>服务正常，可以开展发布/装测</h2><p>下面看预发与生产各有多少包；需要装壳进「壳工作台」，需要发 JS / 灰度进「离线包工作台」。</p>";
+      verdict.innerHTML = "<h2>服务正常</h2><p>可进入壳装包台或离线包工作台继续操作。</p>";
     }
 
     el("lane-card").innerHTML = `
-      <h3>预发 vs 生产 · 包数量</h3>
-      <p class="lead">「预发」= 内测/验证；「生产」= 线上可下发。数字为注册表里的候选数。</p>
+      <h3>预发 / 生产数量</h3>
       <table>
-        <thead><tr><th>环境</th><th>壳（安装包）</th><th>离线包（JS）</th></tr></thead>
+        <thead><tr><th>环境</th><th>壳</th><th>离线包</th></tr></thead>
         <tbody>
-          <tr>
-            <td>预发</td>
-            <td><span class="big-num">${st.hosts}</span></td>
-            <td><span class="big-num">${st.js}</span></td>
-          </tr>
-          <tr>
-            <td>生产</td>
-            <td><span class="big-num">${pr.hosts}</span></td>
-            <td><span class="big-num">${pr.js}</span></td>
-          </tr>
+          <tr><td>预发</td><td class="big-num">${st.hosts}</td><td class="big-num">${st.js}</td></tr>
+          <tr><td>生产</td><td class="big-num">${pr.hosts}</td><td class="big-num">${pr.js}</td></tr>
         </tbody>
       </table>
-      <p class="muted" style="margin-top:0.65rem">
-        业务模块：${snap.modules.length ? esc(snap.modules.join("、")) : "（尚无）"}
-        · 设备泳道记录：${snap.deviceCount} 台
-      </p>`;
+      <p class="muted" style="margin-top:0.65rem">业务模块：${snap.modules.length ? esc(snap.modules.join("、")) : "（尚无）"}</p>`;
 
-    const nextItems = [];
-    if (cpDown) {
-      nextItems.push("启动本地发布服务（见上方红框命令）");
-    } else if (emptyAll) {
-      nextItems.push("壳：在应用仓执行 ship build → ship release，再刷新本页");
-      nextItems.push("离线包：ship update → ship sign → ship release");
+    const next = [];
+    if (cpDown) next.push("启动发布服务");
+    else if (emptyAll) {
+      next.push("壳：ship build → ship release");
+      next.push("离线包：ship update → sign → release");
     } else {
-      if (st.hosts === 0) nextItems.push("预发还没有壳：壳运维先 release 到预发");
-      else nextItems.push("要装测壳 → 打开「壳工作台」，选预发包，按页内装机说明操作（忽略「模拟装机」按钮）");
-      if (st.js === 0 && pr.js === 0) nextItems.push("还没有离线包：离线包运维走 update/sign/release");
-      else nextItems.push("要发 JS / 看灰度 → 打开「离线包工作台」，选模块后看列表与灰度区");
-      if ((snap.rollouts || []).some((x) => x.phase === "paused"))
-        nextItems.push("有灰度已暂停：到离线包工作台处理或排查质量信号");
+      next.push("装壳 → 打开「壳装包台」");
+      next.push("发 JS / 灰度 → 打开「离线包」");
     }
-    if (!nextItems.length) nextItems.push("保持刷新即可；异常时看本页红框与技术详情");
+    el("next-card").innerHTML = `<h3>建议下一步</h3><ol class="steps">${next.map((t)=>`<li>${t}</li>`).join("")}</ol>`;
 
-    el("next-card").innerHTML = `
-      <h3>建议下一步</h3>
-      <ol class="steps">${nextItems.map((t) => `<li>${t}</li>`).join("")}</ol>`;
-
-    const rows = (snap.rollouts || [])
-      .map(
-        (r) => `<tr>
-          <td>${esc(r.business_module)}</td>
-          <td>${esc(phaseZh(r.phase))}</td>
-          <td>${r.percent == null ? "—" : r.percent + "%"}</td>
-          <td class="mono">${esc(r.update_id || (r.digest || "").slice(0, 12) || "—")}</td>
-        </tr>`,
-      )
-      .join("");
+    const rows = (snap.rollouts || []).map((r) =>
+      `<tr><td>${esc(r.business_module)}</td><td>${esc(phaseZh(r.phase))}</td><td>${r.percent == null ? "—" : r.percent + "%"}</td><td class="mono">${esc(r.update_id || (r.digest||"").slice(0,12))}</td></tr>`
+    ).join("");
     el("rollout-card").innerHTML = `
-      <h3>正在灰度的离线包</h3>
-      <p class="lead">只读。要开灰度 / 晋级 / 紧急停，请到「离线包工作台」（可能需要顶部访问令牌）。</p>
-      ${
-        rows
-          ? `<table><thead><tr><th>模块</th><th>阶段</th><th>覆盖比例</th><th>版本标识</th></tr></thead><tbody>${rows}</tbody></table>`
-          : `<p class="muted">当前没有进行中的灰度。</p>`
-      }`;
+      <h3>进行中的灰度</h3>
+      ${rows ? `<table><thead><tr><th>模块</th><th>阶段</th><th>比例</th><th>标识</th></tr></thead><tbody>${rows}</tbody></table>` : `<p class="muted">当前没有进行中的灰度。</p>`}`;
 
     el("cli-card").innerHTML = `
-      <h3>常用命令（复制即用）</h3>
-      <p class="lead">页面<strong>不能</strong>代替构建与签名。把下面路径按你的机器改一下即可。</p>
-      <pre class="cli"># 1) 启动本发布台（在应用仓目录）
-cd /Users/xuwei/Work/code/tiangong-host
+      <h3>常用命令</h3>
+      <pre class="cli">cd /Users/xuwei/Work/code/tiangong-host
 node /Users/xuwei/Work/client-platform-labs/rn/packages/ship/bin/ship.mjs cp-serve --port 4040
 
-# 2) 壳：构建并进预发（可选真机安装）
 ship build --platform android --profile release
-ship release --install
-
-# 3) 离线包：打包装签并进预发，再晋级生产
-ship update --module &lt;模块名&gt;
-ship sign --digest &lt;摘要&gt;
-ship release
-ship promote --digest &lt;摘要&gt;</pre>`;
-
-    const authLabel = svc?.auth?.single_token ? "已开启（需填顶部令牌）" : "未开启（本地可直接读）";
-    const readyLabel =
-      snap.ready.ok && r?.ok
-        ? '<span class="pill ok">就绪</span>'
-        : '<span class="pill bad">未就绪</span>';
-    const healthLabel = snap.health.ok
-      ? '<span class="pill ok">存活</span>'
-      : '<span class="pill bad">失败</span>';
+ship release --install</pre>`;
 
     el("tech-card").innerHTML = `
-      <h3>给排查用的技术信息</h3>
-      <p class="lead">日常运维可忽略；报障时把下面几行贴给平台同事。</p>
+      <h3>排查信息</h3>
       <table>
-        <tr><td>服务存活</td><td>${healthLabel}</td></tr>
-        <tr><td>数据目录</td><td>${readyLabel}</td></tr>
-        <tr><td>运行模式</td><td class="mono">${esc(svc?.mode || "—")} · 存储 ${esc(svc?.storage || "—")}</td></tr>
-        <tr><td>访问控制</td><td>${esc(authLabel)}</td></tr>
+        <tr><td>存活</td><td>${snap.health.ok ? '<span class="pill ok">正常</span>' : '<span class="pill bad">失败</span>'}</td></tr>
+        <tr><td>数据目录</td><td>${snap.ready.ok && r?.ok ? '<span class="pill ok">就绪</span>' : '<span class="pill bad">未就绪</span>'}</td></tr>
         <tr><td>工程目录</td><td class="mono">${esc(svc?.projectRoot || h?.projectRoot || "—")}</td></tr>
-        <tr><td>最近刷新</td><td class="mono">${esc(snap.fetchedAt)}</td></tr>
+        <tr><td>刷新时间</td><td class="mono">${esc(snap.fetchedAt)}</td></tr>
       </table>
-      <details class="tech">
-        <summary>接口名对照（研发）</summary>
-        <p class="muted mono" style="margin:0.5rem 0 0">
-          /health · /ready · /v1/service · /v1/candidates · /v1/js-updates · /v1/rollouts · /v1/devices
-        </p>
+      <details style="margin-top:0.65rem"><summary>接口对照</summary>
+        <p class="mono muted">/health · /ready · /v1/service · /v1/candidates · /v1/js-updates · /v1/rollouts</p>
       </details>`;
   }
 
   let timer = null;
-
   async function refresh() {
     try {
-      const snap = await PortalLive.fetchOverviewSnapshot();
-      render(snap);
+      render(await PortalLive.fetchOverviewSnapshot());
     } catch (e) {
       el("global-err").hidden = false;
       el("global-err").textContent = "刷新失败：" + (e.message || e);
     }
   }
-
   function schedule() {
     if (timer) clearInterval(timer);
     timer = null;
     if (el("auto-refresh").checked) timer = setInterval(refresh, 15000);
   }
-
-  el("btn-refresh").addEventListener("click", refresh);
-  el("auto-refresh").addEventListener("change", schedule);
+  el("btn-refresh").onclick = refresh;
+  el("auto-refresh").onchange = schedule;
   window.addEventListener("portal-token-change", refresh);
   refresh();
   schedule();
