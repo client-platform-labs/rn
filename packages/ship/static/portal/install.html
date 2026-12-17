@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>安装页</title>
+  <link rel="stylesheet" href="/portal/portal-theme.css" />
+  <script src="/portal/portal-chrome.js"></script>
+  <script src="/portal/portal-live.js"></script>
+  <style>
+    .install-wrap { max-width: 420px; margin: 0 auto; }
+    .qr-box {
+      width: 200px; height: 200px; margin: 1rem auto;
+      border: 1px dashed var(--line-strong); border-radius: 8px;
+      display: grid; place-items: center; text-align: center;
+      background: repeating-conic-gradient(#f0f3f6 0% 25%, #fff 0% 50%) 50% / 12px 12px;
+      color: var(--muted); font-size: 12px; padding: 0.75rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="page-head">
+    <div class="page-head-inner">
+      <div>
+        <div class="crumb"><a href="/portal/">发布台</a> / <a href="/portal/host">壳装包台</a> / 安装页</div>
+        <h1>手机安装</h1>
+        <p class="desc">扫码或点击下载。真装审计由 USB Agent / 设备上报（接口见 #388）。</p>
+      </div>
+    </div>
+  </div>
+  <div class="main install-wrap">
+    <div id="alert" class="alert" hidden></div>
+    <div class="panel">
+      <div class="panel-bd pad" id="body">
+        <p class="meta">加载中…</p>
+      </div>
+    </div>
+  </div>
+  <script>
+(function () {
+  const el = (id) => document.getElementById(id);
+  function esc(s) {
+    return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  }
+  function digestFromPath() {
+    const m = location.pathname.match(/\/portal\/install\/([^/?#]+)/);
+    return m ? decodeURIComponent(m[1]) : new URLSearchParams(location.search).get("digest") || "";
+  }
+  async function main() {
+    const digest = digestFromPath();
+    if (!digest) {
+      el("alert").hidden = false;
+      el("alert").className = "alert bad";
+      el("alert").textContent = "缺少 digest。请从壳装包台打开安装页。";
+      el("body").innerHTML = "";
+      return;
+    }
+    try {
+      const rows = await PortalLive.fetchHostCandidates();
+      const c = rows.find((r) => r.digest === digest);
+      if (!c) {
+        el("alert").hidden = false;
+        el("alert").className = "alert warn";
+        el("alert").textContent = "注册表未找到该 digest，仍可尝试直链下载。";
+      }
+      const url = (c && c.blobUri) || `/v1/blobs/${encodeURIComponent(digest)}`;
+      const abs = new URL(url, location.origin).href;
+      const label = (c && (c.label || c.releaseId || c.artifact)) || digest.slice(0, 12);
+      el("body").innerHTML = `
+        <div style="font-weight:600;font-size:1.1rem;margin-bottom:0.5rem">${esc(label)}</div>
+        <div class="kv">
+          <div class="k">环境</div><div>${esc(c ? (c.lane === "production" ? "生产" : "预发") : "—")}</div>
+          <div class="k">平台</div><div>${esc((c && c.platform) || "—")}</div>
+          <div class="k">摘要</div><div class="mono">${esc(digest)}</div>
+        </div>
+        <div class="qr-box">手机浏览器打开本页<br>或扫描运维出示的二维码<br><span class="mono" style="font-size:10px">${esc(abs.slice(0, 48))}…</span></div>
+        <div class="actions" style="justify-content:center">
+          <a class="btn primary" href="${esc(url)}" download>下载安装包</a>
+          <button type="button" id="btn-copy">复制链接</button>
+        </div>
+        <p class="hint" style="text-align:center">iOS itms-services / plist 合同见 #388；当前提供直链与安装页骨架。</p>
+        <div class="toast" id="toast" style="text-align:center"></div>`;
+      el("btn-copy").onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(abs);
+          el("toast").textContent = "已复制";
+          el("toast").className = "toast ok";
+        } catch {
+          el("toast").textContent = "复制失败";
+          el("toast").className = "toast bad";
+        }
+      };
+    } catch (e) {
+      el("alert").hidden = false;
+      el("alert").className = "alert bad";
+      el("alert").textContent = "加载失败：" + (e.message || e);
+    }
+  }
+  main();
+})();
+  </script>
+</body>
+</html>

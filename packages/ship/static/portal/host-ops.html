@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>壳装包台</title>
+  <link rel="stylesheet" href="/portal/portal-theme.css" />
+  <script src="/portal/portal-chrome.js"></script>
+  <script src="/portal/portal-live.js"></script>
+  <script src="/portal/portal-api.js"></script>
+</head>
+<body>
+  <div class="page-head">
+    <div class="page-head-inner">
+      <div>
+        <div class="crumb"><a href="/portal/">发布台</a> / 壳装包台</div>
+        <h1>壳装包台</h1>
+        <p class="desc">预发与生产的宿主安装包：查看、下载、安装页/扫码、复制装机命令。构建与晋级宿主走 CLI；本页不做演示假数据。</p>
+      </div>
+      <div style="display:flex; gap:0.5rem; align-items:center;">
+        <span class="meta" id="fetched">尚未加载</span>
+        <button type="button" class="primary" id="btn-refresh">刷新</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="main">
+    <div id="alert" class="alert" hidden></div>
+    <div class="stats" id="stats"></div>
+
+    <div class="layout">
+      <div class="panel">
+        <div class="panel-hd">
+          <h2>安装包列表</h2>
+          <div class="filters">
+            <label for="lane">环境</label>
+            <select id="lane">
+              <option value="staging">预发</option>
+              <option value="production">生产</option>
+              <option value="all">全部</option>
+            </select>
+            <label for="plat">平台</label>
+            <select id="plat">
+              <option value="all">全部</option>
+              <option value="android">Android</option>
+              <option value="ios">iOS</option>
+            </select>
+            <input class="field" id="q" type="search" placeholder="搜索名称 / 摘要" style="min-width:10rem" />
+          </div>
+        </div>
+        <div class="panel-bd" id="list"></div>
+      </div>
+
+      <div>
+        <div class="panel">
+          <div class="panel-hd"><h2>操作</h2></div>
+          <div class="panel-bd pad" id="detail">
+            <p class="empty">请从左侧选择一条安装包。</p>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-hd"><h2>装机审计</h2></div>
+          <div class="panel-bd pad" id="audit"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-bd pad">
+            <h2 style="margin:0 0 0.35rem;font-size:0.95rem">还没有包？</h2>
+            <p class="hint" style="margin-top:0">在应用工程目录执行构建并发布到预发，然后点「刷新」。</p>
+            <pre class="cli">cd /Users/xuwei/Work/code/tiangong-host
+ship build --platform android --profile release
+ship release --install</pre>
+            <p class="hint">演示原型（非日常入口）：<a href="/portal/host-lab">/portal/host-lab</a></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+(function () {
+  const state = { lane: "staging", platform: "all", q: "", rows: [], selected: null, fetchedAt: null, audit: null };
+
+  const el = (id) => document.getElementById(id);
+
+  function esc(s) {
+    return String(s ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function envLabel(lane) {
+    return lane === "production" ? "生产" : "预发";
+  }
+
+  function role() {
+    return window.PortalChrome ? PortalChrome.getRoleView() : "platform";
+  }
+
+  function filtered() {
+    const q = state.q.trim().toLowerCase();
+    return state.rows.filter((r) => {
+      if (state.lane !== "all" && r.lane !== state.lane) return false;
+      if (state.platform !== "all" && (r.platform || "android") !== state.platform) return false;
+      if (!q) return true;
+      const hay = [r.label, r.releaseId, r.artifact, r.digest, r.path].join(" ").toLowerCase();
+      return hay.includes(q);
+    });
+  }
+
+  function counts() {
+    const all = state.rows;
+    return {
+      total: all.length,
+      staging: all.filter((r) => r.lane === "staging").length,
+      production: all.filter((r) => r.lane === "production").length,
+      android: all.filter((r) => (r.platform || "android") === "android").length,
+    };
+  }
+
+  function showAlert(kind, html) {
+    const n = el("alert");
+    if (!html) {
+      n.hidden = true;
+      n.innerHTML = "";
+      return;
+    }
+    n.hidden = false;
+    n.className = "alert " + (kind || "");
+    n.innerHTML = html;
+  }
+
+  function renderStats() {
+    const c = counts();
+    el("stats").innerHTML = `
+      <div class="stat"><div class="l">全部宿主包</div><div class="n">${c.total}</div></div>
+      <div class="stat"><div class="l">预发</div><div class="n">${c.staging}</div></div>
+      <div class="stat"><div class="l">生产</div><div class="n">${c.production}</div></div>
+      <div class="stat"><div class="l">Android</div><div class="n">${c.android}</div></div>`;
+  }
+
+  function renderList() {
+    const list = filtered();
+    const box = el("list");
+    if (!state.rows.length) {
+      box.innerHTML = `<div class="empty"><strong>注册表里还没有宿主安装包</strong>右侧有构建发布命令；完成后点刷新。</div>`;
+      return;
+    }
+    if (!list.length) {
+      box.innerHTML = `<div class="empty"><strong>没有符合筛选条件的包</strong>试试切换环境/平台，或清空搜索。</div>`;
+      return;
+    }
+    box.innerHTML = `
+      <table>
+        <thead>
+          <tr>
+            <th style="width:4.5rem">环境</th>
+            <th style="width:5.5rem">平台</th>
+            <th>名称</th>
+            <th style="width:8rem">摘要</th>
+            <th>文件</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${list
+            .map((r) => {
+              const sel = state.selected && state.selected.digest === r.digest ? "sel" : "";
+              const laneCls = r.lane === "production" ? "production" : "staging";
+              return `<tr class="${sel}" data-digest="${esc(r.digest)}">
+                <td><span class="pill ${laneCls}">${envLabel(r.lane)}</span></td>
+                <td><span class="pill plat">${esc(r.platform || "android")}</span></td>
+                <td>${esc(r.label || r.releaseId || "未命名")}</td>
+                <td class="mono">${esc((r.digest || "").slice(0, 10))}…</td>
+                <td class="mono">${esc(r.artifact || "—")}</td>
+              </tr>`;
+            })
+            .join("")}
+        </tbody>
+      </table>`;
+    box.querySelectorAll("tr[data-digest]").forEach((tr) => {
+      tr.addEventListener("click", () => {
+        state.selected = state.rows.find((x) => x.digest === tr.dataset.digest) || null;
+        renderList();
+        renderDetail();
+        renderAudit();
+      });
+    });
+  }
+
+  function renderDetail() {
+    const c = state.selected;
+    const box = el("detail");
+    if (!c) {
+      box.innerHTML = `<p class="empty" style="padding:1rem 0">请从左侧选择一条安装包。</p>`;
+      return;
+    }
+    const url = c.blobUri || `/v1/blobs/${encodeURIComponent(c.digest)}`;
+    const abs = new URL(url, location.origin).href;
+    const installPage = `/portal/install/${encodeURIComponent(c.digest)}`;
+    const isAndroid = (c.platform || "android") === "android";
+    const installCmd = isAndroid
+      ? `curl -fsSL -o /tmp/host.apk '${abs}'
+adb devices
+adb install -r /tmp/host.apk`
+      : `# iOS：用 Safari 打开安装页或下载链接（需企业签/adhoc）
+open '${location.origin}${installPage}'`;
+
+    const promoteHint =
+      role() === "host"
+        ? `<p class="hint">壳运维不在此页一键晋级。稳定后交平台或用 CLI：<code>ship promote --digest ${esc(c.digest.slice(0, 12))}…</code></p>`
+        : `<p class="hint">宿主晋级走 CLI（非壳运维 UI）：<code>ship promote --digest …</code></p>`;
+
+    box.innerHTML = `
+      <div style="font-size:1.05rem;font-weight:600;margin:0 0 0.75rem">${esc(c.label || c.releaseId || "安装包")}</div>
+      <div class="kv">
+        <div class="k">环境</div><div><span class="pill ${c.lane === "production" ? "production" : "staging"}">${envLabel(c.lane)}</span></div>
+        <div class="k">平台</div><div>${esc(c.platform || "android")}</div>
+        <div class="k">文件</div><div class="mono">${esc(c.artifact || c.path || "—")}</div>
+        <div class="k">完整摘要</div><div class="mono">${esc(c.digest)}</div>
+        <div class="k">运行时指纹</div><div class="mono">${esc(c.fingerprint || "—")}</div>
+      </div>
+      <div class="actions">
+        <a class="btn primary" href="${esc(url)}" download>下载安装包</a>
+        <a class="btn" href="${esc(installPage)}" target="_blank" rel="noopener">打开安装页 / 扫码</a>
+        <button type="button" id="btn-copy-url">复制下载链接</button>
+        <button type="button" id="btn-copy-cmd">复制装机命令</button>
+      </div>
+      <pre class="cli">${esc(installCmd)}</pre>
+      ${promoteHint}
+      <div class="toast" id="toast"></div>`;
+
+    const toast = (msg, cls) => {
+      const t = el("toast");
+      t.textContent = msg;
+      t.className = "toast" + (cls ? " " + cls : "");
+    };
+
+    el("btn-copy-url").onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(abs);
+        toast("下载链接已复制", "ok");
+      } catch {
+        toast("复制失败，请手动复制", "bad");
+      }
+    };
+    el("btn-copy-cmd").onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(installCmd);
+        toast("装机命令已复制", "ok");
+      } catch {
+        toast("复制失败，请手动选中命令块", "bad");
+      }
+    };
+  }
+
+  function renderAudit() {
+    const box = el("audit");
+    const soft = state.audit;
+    if (!soft) {
+      box.innerHTML = `<p class="meta">尚未加载审计。</p>`;
+      return;
+    }
+    if (!soft.ok) {
+      box.innerHTML = `<div class="alert warn" style="margin:0">装机审计接口尚未接线（${esc(soft.status || "—")}）。规格见 #388；Agent 真装后会写入 install_events。</div>`;
+      return;
+    }
+    const events = soft.data?.events || soft.data?.items || [];
+    const dig = state.selected?.digest;
+    const rows = events
+      .filter((e) => !dig || e.digest === dig)
+      .slice(0, 12)
+      .map(
+        (e) =>
+          `<tr><td class="mono">${esc((e.created_at || e.ts || "").toString().slice(0, 19))}</td><td>${esc(e.result || e.status || "—")}</td><td class="mono">${esc(e.device_serial || e.actor || "—")}</td></tr>`,
+      )
+      .join("");
+    box.innerHTML = rows
+      ? `<table><thead><tr><th>时间</th><th>结果</th><th>设备/执行者</th></tr></thead><tbody>${rows}</tbody></table>`
+      : `<p class="meta">暂无审计事件${dig ? "（当前 digest）" : ""}。</p>`;
+  }
+
+  async function load() {
+    showAlert("", "");
+    el("fetched").textContent = "加载中…";
+    try {
+      const [rows, audit] = await Promise.all([
+        PortalLive.fetchHostCandidates(),
+        PortalLive.fetchInstallAudit(),
+      ]);
+      state.rows = rows;
+      state.audit = audit;
+      state.fetchedAt = new Date();
+      if (state.selected) {
+        state.selected = rows.find((r) => r.digest === state.selected.digest) || null;
+      }
+      if (!state.selected && rows.length) {
+        state.selected =
+          rows.find((r) => r.lane === state.lane) ||
+          rows.find((r) => r.lane === "staging") ||
+          rows[0];
+      }
+      el("fetched").textContent =
+        "更新于 " +
+        state.fetchedAt.toLocaleTimeString("zh-CN", { hour12: false }) +
+        " · 共 " +
+        rows.length +
+        " 条";
+      if (!rows.length) {
+        showAlert("warn", "服务正常，但当前没有可装的宿主包。请先在应用仓执行 <code>ship release</code>。");
+      }
+      renderStats();
+      renderList();
+      renderDetail();
+      renderAudit();
+    } catch (e) {
+      el("fetched").textContent = "加载失败";
+      state.rows = [];
+      state.selected = null;
+      renderStats();
+      renderList();
+      renderDetail();
+      renderAudit();
+      if (e.status === 401) {
+        showAlert("bad", "需要访问令牌：请在页面顶部填写与服务器 <code>RN_CP_TOKEN</code> 相同的值，保存后再刷新。");
+      } else {
+        showAlert(
+          "bad",
+          "无法读取宿主列表。请确认发布服务已启动，且工作目录含 <code>.rn/delivery</code>。<br>详情：" +
+            esc(e.message || e),
+        );
+      }
+    }
+  }
+
+  el("lane").value = state.lane;
+  el("lane").onchange = () => {
+    state.lane = el("lane").value;
+    renderList();
+  };
+  el("plat").onchange = () => {
+    state.platform = el("plat").value;
+    renderList();
+  };
+  el("q").oninput = () => {
+    state.q = el("q").value;
+    renderList();
+  };
+  el("btn-refresh").onclick = load;
+  window.addEventListener("portal-token-change", load);
+  window.addEventListener("portal-role-change", () => {
+    renderDetail();
+  });
+  load();
+})();
+  </script>
+</body>
+</html>

@@ -36,6 +36,7 @@
 | [`backend-services.md`](./backend-services.md) | cp-serve 后端：服务清单（真实 vs 概念）/ 端点 / 启动停止 / **SQLite 备份与 DR 冷重建** / 故障树 | 平台运维 | §2.4 监控阈值、§4 备份/还原/接缝、§5 DR 恢复步骤、§7 决策树 |
 | [`multi-bundle-version.md`](./multi-bundle-version.md) | 多离线包版本：v1/v2/N-1 槽位 / 何时升壳 / 何时强升 module / 何时回滚 / 灰度多包叠加 | 全体 | §2 壳变更矩阵、§3 强升判据、§4 槽位、§5 回滚、§6 灰度叠加 |
 | [`ab-test.md`](./ab-test.md) | AB 测试设计（**应然设计 · 全部 TODO(实现)**）：分桶 / variant 路由 / 评估 / kill | 离线包运维 | §2 蓝图、§3 操作手册（提案）、§5 待实现清单 E1–E11 |
+| [`ops-release-platform.md`](./ops-release-platform.md) | 运维发布平台规格（#383）：三角色一体台、壳/JS 闭环、接口面、migration、与 #319 边界 | 全体 | §1–§11 可交接规格；原型 `/portal/` |
 
 ### 1.2 决策树式入口（我要 X → 翻哪个）
 
@@ -52,6 +53,7 @@
 我要吊销 / 轮换密钥        → ota.md §4（轮换操作）+ 本总章 §4（吊销状态机补缺）
 我要做 AB 实验            → ab-test.md（先读「状态声明」：今天不存在，勿执行）
 我要理三角色交接           → roles-matrix.md §6（S1–S5 典型交接场景）
+我要运维发布台（壳+离线包） → [`ops-release-platform.md`](./ops-release-platform.md)（#383 规格：IA / UI·CLI / 接口 / migration）
 ```
 
 ---
