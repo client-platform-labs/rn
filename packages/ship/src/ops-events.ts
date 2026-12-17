@@ -12,6 +12,10 @@ import {
 import path from "node:path";
 
 import { ensureDeliveryDir } from "./candidate-store.js";
+import {
+  openRegistrySqlite,
+  useSqliteRegistry,
+} from "./registry-sqlite.js";
 
 export const INSTALL_AUDIT_FILE = "install-audit.jsonl";
 
@@ -129,10 +133,56 @@ function parseJsonl(file: string): Record<string, unknown>[] {
   return out;
 }
 
+function listInstallEventsFromSqlite(
+  projectRoot: string,
+  opts?: { digest?: string; limit?: number },
+): InstallEvent[] {
+  try {
+    const db = openRegistrySqlite(projectRoot);
+    const limit = opts?.limit && opts.limit > 0 ? opts.limit : 200;
+    const rows = (
+      opts?.digest
+        ? (db
+            .prepare(
+              `SELECT digest, lane, platform, device_serial, actor, result, detail_json, created_at
+               FROM install_events WHERE digest = ? ORDER BY id DESC LIMIT ?`,
+            )
+            .all(opts.digest, limit) as Array<Record<string, unknown>>)
+        : (db
+            .prepare(
+              `SELECT digest, lane, platform, device_serial, actor, result, detail_json, created_at
+               FROM install_events ORDER BY id DESC LIMIT ?`,
+            )
+            .all(limit) as Array<Record<string, unknown>>)
+    );
+    return rows.map((r) =>
+      normalizeInstallEvent({
+        digest: r.digest,
+        lane: r.lane,
+        platform: r.platform,
+        device_serial: r.device_serial,
+        actor: r.actor,
+        result: r.result,
+        detail:
+          typeof r.detail_json === "string"
+            ? JSON.parse(r.detail_json)
+            : {},
+        created_at: r.created_at,
+      }),
+    );
+  } catch {
+    return [];
+  }
+}
+
 export function listInstallEvents(
   projectRoot: string,
   opts?: { digest?: string; limit?: number },
 ): InstallEvent[] {
+  if (useSqliteRegistry()) {
+    const fromDb = listInstallEventsFromSqlite(projectRoot, opts);
+    if (fromDb.length) return fromDb;
+  }
   const rows = parseJsonl(installAuditPath(projectRoot));
   let events: InstallEvent[] = [];
   for (const row of rows) {
@@ -148,6 +198,29 @@ export function listInstallEvents(
   events.sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
   const limit = opts?.limit && opts.limit > 0 ? opts.limit : 200;
   return events.slice(0, limit);
+}
+
+function dualWriteInstallSqlite(projectRoot: string, event: InstallEvent): void {
+  if (!useSqliteRegistry()) return;
+  try {
+    const db = openRegistrySqlite(projectRoot);
+    db.prepare(
+      `INSERT INTO install_events
+        (digest, lane, platform, device_serial, actor, result, detail_json, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(
+      event.digest,
+      event.lane,
+      event.platform,
+      event.device_serial ?? null,
+      event.actor,
+      event.result,
+      JSON.stringify(event.detail ?? {}),
+      event.created_at,
+    );
+  } catch {
+    /* best-effort; jsonl remains source of truth for Agent USB bypass */
+  }
 }
 
 export function appendInstallEvent(
@@ -179,6 +252,7 @@ export function appendInstallEvent(
     ...event.detail,
   };
   appendFileSync(file, `${JSON.stringify(line)}\n`);
+  dualWriteInstallSqlite(projectRoot, event);
   return event;
 }
 

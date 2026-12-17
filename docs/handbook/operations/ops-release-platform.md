@@ -153,8 +153,8 @@ GitHub 父图 [#383](https://github.com/client-platform-labs/rn/issues/383) · �
 
 | 合同 | 方法 | 持久化 |
 |------|------|--------|
-| 安装页 | `GET /portal/install/:digest`（原型已有） | 无 |
-| iOS manifest | `GET /v1/install-manifest/:digest.plist` | 无 |
+| 安装页 | `GET /portal/install/:digest`（已有；iOS 链 plist / itms） | 无 |
+| iOS manifest | `GET /v1/install-manifest/:digest.plist`（已接线 #400） | 无 |
 | 装机审计 | `GET|POST /v1/install-audit` | v1：`.rn/delivery/install-audit.jsonl`（migration 002 表为目标） |
 | Quality | `GET|POST /v1/quality-signals` · `POST /v1/quality-signals/clear` | v1：`quality-signals.json`（与 CLI `ship signal` 同 store） |
 | CP 审计查询 | `GET /v1/audit` | v1：`cp-audit.log` |
@@ -224,8 +224,8 @@ GitHub 父图 [#383](https://github.com/client-platform-labs/rn/issues/383) · �
 - [x] sqlite+postgres 成对 migration 可自动化（#385）  
 - [x] 浅色可评审原型：总览 / 壳台 / 离线包台（#389–#391）  
 - [x] 本规格可交接（#392）  
-- [x] **实现图 #394**（install-audit / quality-signals / audit HTTP + Agent 可选双写）— 进行中/接线完成见子票  
-- [ ] iOS plist · SQLite 表运行时应用 · 可选 OpenAPI — 后续子票
+- [x] **实现图 #394**：install-audit / quality-signals / audit HTTP · Agent `RN_CP_URL` 双写 · iOS plist (#400) · SQLite migration 002 运行时应用 (#401)  
+- [ ] 可选 OpenAPI 章 — 不挡交付；另开或列入后续执行图
 
 ---
 

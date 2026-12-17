@@ -76,9 +76,15 @@
         <div class="qr-box">手机浏览器打开本页<br>或扫描运维出示的二维码<br><span class="mono" style="font-size:10px">${esc(abs.slice(0, 48))}…</span></div>
         <div class="actions" style="justify-content:center">
           <a class="btn primary" href="${esc(url)}" download>下载安装包</a>
+          ${
+            c && c.platform === "ios"
+              ? `<a class="btn" href="${esc(`/v1/install-manifest/${encodeURIComponent(digest)}.plist`)}">下载 plist</a>
+          <a class="btn" id="btn-itms" href="#">itms-services 安装</a>`
+              : ""
+          }
           <button type="button" id="btn-copy">复制链接</button>
         </div>
-        <p class="hint" style="text-align:center">iOS itms-services / plist 合同见 #388；当前提供直链与安装页骨架。</p>
+        <p class="hint" style="text-align:center">生产 itms 须 HTTPS；lab 可用 HTTP 预览 plist。合同 #388 / #400。</p>
         <div class="toast" id="toast" style="text-align:center"></div>`;
       el("btn-copy").onclick = async () => {
         try {
@@ -90,6 +96,16 @@
           el("toast").className = "toast bad";
         }
       };
+      const itms = el("btn-itms");
+      if (itms) {
+        const plistAbs = new URL(
+          `/v1/install-manifest/${encodeURIComponent(digest)}.plist`,
+          location.origin,
+        ).href;
+        itms.href =
+          "itms-services://?action=download-manifest&url=" +
+          encodeURIComponent(plistAbs);
+      }
     } catch (e) {
       el("alert").hidden = false;
       el("alert").className = "alert bad";

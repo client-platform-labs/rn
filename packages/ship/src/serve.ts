@@ -64,6 +64,11 @@ import {
   loadQualitySignals,
   parseSignalKind,
 } from "./quality-signals.js";
+import {
+  buildIosInstallPlist,
+  installManifestFromCandidate,
+  itmsServicesUrl,
+} from "./install-manifest.js";
 import { createQualitySignal } from "@client-platform/core";
 import { createLocalDirectoryArtifactStore } from "./artifact-store.js";
 import { DeliveryError, EXIT_FAIL, resolveProjectRoot } from "./util.js";
@@ -784,6 +789,43 @@ export function createControlPlane(options: {
           return;
         }
         streamArtifact(res, filePath, digest, cand ?? undefined);
+        return;
+      },
+    },
+    {
+      method: "GET",
+      path: /^\/v1\/install-manifest\/([^/]+)\.plist$/,
+      role: "public",
+      handler: async (ctx: CpRouteContext) => {
+        const { req, res, url, projectRoot } = ctx;
+        const digest = ctx.params.id;
+        if (!digest) {
+          sendJson(res, 400, { error: "digest_required" });
+          return;
+        }
+        const cand = findArtifactByDigest(ctx.registry(), digest);
+        const host = req.headers.host || "127.0.0.1";
+        const proto =
+          (typeof req.headers["x-forwarded-proto"] === "string"
+            ? req.headers["x-forwarded-proto"].split(",")[0]?.trim()
+            : "") ||
+          (url.protocol === "https:" ? "https" : "http");
+        const origin = `${proto}://${host}`;
+        const bundleId = url.searchParams.get("bundle_id") ?? undefined;
+        const input = installManifestFromCandidate(cand, digest, origin, {
+          bundle_id: bundleId || undefined,
+        });
+        const plist = buildIosInstallPlist(input);
+        const plistUrl = `${origin}/v1/install-manifest/${encodeURIComponent(digest)}.plist${
+          bundleId ? `?bundle_id=${encodeURIComponent(bundleId)}` : ""
+        }`;
+        res.writeHead(200, {
+          "content-type": "application/xml; charset=utf-8",
+          "content-disposition": `inline; filename="${digest.slice(0, 12)}.plist"`,
+          "x-rn-itms-services": itmsServicesUrl(plistUrl),
+          "x-rn-project-root": projectRoot,
+        });
+        res.end(plist);
         return;
       },
     },
@@ -1651,6 +1693,7 @@ function printBanner(handle: ControlPlaneHandle, label: string): void {
   console.error(
     "  GET|POST /v1/install-audit · GET|POST /v1/quality-signals · POST /v1/quality-signals/clear · GET /v1/audit",
   );
+  console.error("  GET  /v1/install-manifest/:digest.plist  (iOS itms-services)");
   console.error("  GET  /v1/candidates?lane=  (host APK + download_url)");
   console.error("  GET  /v1/artifacts/:digest  (Map E host download)");
   console.error("  GET  /v1/js-updates?lane=&module=  (Map E JS train)");

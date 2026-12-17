@@ -22,8 +22,8 @@ import {
 
 const SERVE_SRC = path.resolve(import.meta.dirname, "../src/serve.ts");
 
-/** Route count baseline (C3 table + ops audit/quality HTTP #394). */
-const ROUTES_BEFORE_C3 = 40;
+/** Route count baseline (C3 + ops audit/quality + iOS plist #394). */
+const ROUTES_BEFORE_C3 = 41;
 /** Mutating routes (C3 14 + install-audit POST + quality POST + quality clear). */
 const MUTATE_ROUTES_BEFORE_C3 = 17;
 
@@ -97,7 +97,7 @@ function auditLog(handle: ControlPlaneHandle): string {
 }
 
 describe("CP route table (C3 / #258)", () => {
-  it("declares every route as data: 40 routes, 17 of them policy-gated", async () => {
+  it("declares every route as data: 41 routes, 17 of them policy-gated", async () => {
     const root = makeProject();
     let handle: ControlPlaneHandle | undefined;
     try {
