@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>发布台 · 总览</title>
+  <link rel="stylesheet" href="/portal/portal-theme.css" />
+  <script src="/portal/portal-chrome.js"></script>
+  <script src="/portal/portal-live.js"></script>
+</head>
+<body>
+  <div class="page-head">
+    <div class="page-head-inner">
+      <div>
+        <div class="crumb">发布台 / 总览</div>
+        <h1>发布台总览</h1>
+        <p class="desc">先确认服务是否正常、预发/生产有多少包，再进入对应工作台。本页只读。</p>
+      </div>
+      <div style="display:flex;gap:0.5rem;align-items:center;">
+        <label class="meta"><input type="checkbox" id="auto-refresh" checked /> 每 15 秒刷新</label>
+        <button type="button" class="primary" id="btn-refresh">刷新</button>
+      </div>
+    </div>
+  </div>
+  <div class="main">
+    <div id="global-err" class="alert bad" hidden></div>
+    <div id="verdict" class="verdict"></div>
+    <div class="panel">
+      <div class="panel-hd"><h2>进入工作台</h2></div>
+      <div class="panel-bd pad">
+        <p class="hint" style="margin-top:0">按职责选择；不必先了解接口名称。</p>
+        <div class="grid2" style="margin-top:0.75rem">
+          <a class="cta" href="/portal/host">
+            <strong>壳装包台</strong>
+            <span>宿主 APK/IPA：列表、下载、安装页/扫码、装机命令与审计意图。</span>
+          </a>
+          <a class="cta" href="/portal/js">
+            <strong>离线包发版台</strong>
+            <span>JS/OTA：模块候选、晋级、灰度步进、紧急控制。</span>
+          </a>
+        </div>
+      </div>
+    </div>
+    <div id="handoff" class="panel" hidden>
+      <div class="panel-hd"><h2>交接提示</h2></div>
+      <div class="panel-bd pad" id="handoff-body"></div>
+    </div>
+    <div class="grid2">
+      <div class="panel">
+        <div class="panel-hd"><h2>预发 / 生产数量</h2></div>
+        <div class="panel-bd pad" id="lane-card"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-hd"><h2>建议下一步</h2></div>
+        <div class="panel-bd pad" id="next-card"></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-hd"><h2>进行中的灰度</h2></div>
+      <div class="panel-bd pad" id="rollout-card"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-hd"><h2>常用命令</h2></div>
+      <div class="panel-bd pad" id="cli-card"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-hd"><h2>排查信息</h2></div>
+      <div class="panel-bd pad" id="tech-card"></div>
+    </div>
+  </div>
+  <script>
+(function () {
+  const el = (id) => document.getElementById(id);
+  function esc(s) {
+    return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  }
+  function phaseZh(phase) {
+    return ({ canary: "金丝雀", rolling: "放量中", full: "已全量", paused: "已暂停" })[phase] || phase || "—";
+  }
+  function render(snap) {
+    const errBox = el("global-err");
+    const h = snap.health.ok ? snap.health.data : null;
+    const r = snap.ready.ok ? snap.ready.data : null;
+    const svc = snap.service.ok ? snap.service.data : null;
+    const st = snap.lanes.staging;
+    const pr = snap.lanes.production;
+    const cpDown = !snap.health.ok && !snap.ready.ok && !snap.service.ok;
+    const notReady = snap.ready.ok && r && r.ok === false;
+    const emptyAll = st.hosts + st.js + pr.hosts + pr.js === 0;
+    const paused = (snap.rollouts || []).filter((x) => x.phase === "paused");
+
+    if (cpDown) {
+      errBox.hidden = false;
+      errBox.innerHTML = "连不上发布服务。请在应用工程目录启动：<br><code class=\"mono\">cd /Users/xuwei/Work/code/tiangong-host && node /Users/xuwei/Work/client-platform-labs/rn/packages/ship/bin/ship.mjs cp-serve --port 4040</code>";
+    } else if (snap.health.status === 401 || snap.service.status === 401) {
+      errBox.hidden = false;
+      errBox.textContent = "需要访问令牌：在顶部填写后刷新。";
+    } else {
+      errBox.hidden = true;
+    }
+
+    const verdict = el("verdict");
+    if (cpDown) {
+      verdict.className = "verdict bad";
+      verdict.innerHTML = "<h2>发布服务未连通</h2><p>先启动本地服务，再使用本台。</p>";
+    } else if (notReady) {
+      verdict.className = "verdict warn";
+      verdict.innerHTML = "<h2>服务在跑，数据目录未就绪</h2><p>检查应用仓 <code>.rn/delivery/</code> 是否存在且可写。</p>";
+    } else if (paused.length) {
+      verdict.className = "verdict warn";
+      verdict.innerHTML = `<h2>有 ${paused.length} 条灰度已暂停</h2><p>进入离线包发版台处理，或确认是否 kill / 恢复。</p>`;
+    } else if (emptyAll) {
+      verdict.className = "verdict warn";
+      verdict.innerHTML = "<h2>服务正常，暂无制品</h2><p>空仓不是故障。请先 <code>ship release</code> 写入预发。</p>";
+    } else {
+      verdict.className = "verdict ok";
+      verdict.innerHTML = "<h2>服务正常</h2><p>可进入壳装包台或离线包发版台继续操作。</p>";
+    }
+
+    const tips = [];
+    if (st.hosts > 0) tips.push(`<a class="cta" href="/portal/host"><strong>新宿主已进预发</strong><span>预发壳 ${st.hosts} 个 · 去装测 / 扫码</span></a>`);
+    if (snap.installAuditOk && snap.installAuditCount > 0) {
+      tips.push(`<a class="cta" href="/portal/host"><strong>有装机审计</strong><span>近期 ${snap.installAuditCount} 条 · 查看壳台审计</span></a>`);
+    } else if (!snap.installAuditOk) {
+      tips.push(`<div class="alert warn" style="margin:0">装机审计接口尚未接线（软失败）。原型仍可评审列表与装机路径。</div>`);
+    }
+    if (st.js > 0) tips.push(`<a class="cta" href="/portal/js"><strong>预发有可发 JS</strong><span>预发离线包 ${st.js} 个 · 去晋级 / 开灰度</span></a>`);
+    if (snap.qualityOk && snap.qualityCount > 0) {
+      tips.push(`<a class="cta" href="/portal/js"><strong>质量信号待看</strong><span>${snap.qualityCount} 条 · 晋级前核对</span></a>`);
+    }
+    const handoff = el("handoff");
+    if (tips.length) {
+      handoff.hidden = false;
+      el("handoff-body").innerHTML = `<div class="grid2">${tips.join("")}</div>`;
+    } else {
+      handoff.hidden = true;
+    }
+
+    el("lane-card").innerHTML = `
+      <table>
+        <thead><tr><th>环境</th><th>壳</th><th>离线包</th></tr></thead>
+        <tbody>
+          <tr><td>预发</td><td class="stat" style="border:0;padding:0;box-shadow:none"><div class="n" style="font-size:1.35rem">${st.hosts}</div></td><td><div class="n" style="font-size:1.35rem;font-weight:650">${st.js}</div></td></tr>
+          <tr><td>生产</td><td><div style="font-size:1.35rem;font-weight:650">${pr.hosts}</div></td><td><div style="font-size:1.35rem;font-weight:650">${pr.js}</div></td></tr>
+        </tbody>
+      </table>
+      <p class="meta" style="margin-top:0.65rem">业务模块：${snap.modules.length ? esc(snap.modules.join("、")) : "（尚无）"} · 设备泳道 ${snap.deviceCount}</p>`;
+
+    const next = [];
+    if (cpDown) next.push("启动发布服务");
+    else if (notReady) next.push("修复 .rn/delivery 可写状态");
+    else if (emptyAll) {
+      next.push("壳：ship build → ship release");
+      next.push("离线包：ship update → sign → release");
+    } else {
+      if (st.hosts) next.push("装壳 → 打开「壳装包台」");
+      if (st.js || paused.length) next.push("发 JS / 灰度 → 打开「离线包发版台」");
+      if (!next.length) next.push("生产已有制品；按需进入对应工作台");
+    }
+    el("next-card").innerHTML = `<ol style="margin:0;padding-left:1.2rem">${next.map((t)=>`<li style="margin:0.35rem 0">${t}</li>`).join("")}</ol>`;
+
+    const rows = (snap.rollouts || []).map((x) =>
+      `<tr><td>${esc(x.business_module)}</td><td>${esc(phaseZh(x.phase))}</td><td>${x.percent == null ? "—" : x.percent + "%"}</td><td class="mono">${esc(x.update_id || (x.digest||"").slice(0,12))}</td></tr>`
+    ).join("");
+    el("rollout-card").innerHTML = rows
+      ? `<table><thead><tr><th>模块</th><th>阶段</th><th>比例</th><th>标识</th></tr></thead><tbody>${rows}</tbody></table>`
+      : `<p class="meta">当前没有进行中的灰度。</p>`;
+
+    el("cli-card").innerHTML = `<pre class="cli">cd /Users/xuwei/Work/code/tiangong-host
+node /Users/xuwei/Work/client-platform-labs/rn/packages/ship/bin/ship.mjs cp-serve --port 4040
+
+ship build --platform android --profile release
+ship release --install</pre>`;
+
+    el("tech-card").innerHTML = `
+      <table>
+        <tr><td>存活</td><td>${snap.health.ok ? '<span class="pill ok">正常</span>' : '<span class="pill bad">失败</span>'}</td></tr>
+        <tr><td>数据目录</td><td>${snap.ready.ok && r?.ok ? '<span class="pill ok">就绪</span>' : '<span class="pill bad">未就绪</span>'}</td></tr>
+        <tr><td>工程目录</td><td class="mono">${esc(svc?.projectRoot || h?.projectRoot || "—")}</td></tr>
+        <tr><td>装机审计</td><td>${snap.installAuditOk ? esc(String(snap.installAuditCount)) + " 条" : '<span class="pill warn">未接线</span>'}</td></tr>
+        <tr><td>质量信号</td><td>${snap.qualityOk ? esc(String(snap.qualityCount)) + " 条" : '<span class="pill warn">未接线</span>'}</td></tr>
+        <tr><td>刷新时间</td><td class="mono">${esc(snap.fetchedAt)}</td></tr>
+      </table>
+      <details style="margin-top:0.65rem"><summary class="meta">接口对照</summary>
+        <p class="mono meta">/health · /ready · /v1/service · /v1/candidates · /v1/js-updates · /v1/rollouts · /v1/install-audit* · /v1/quality-signals*</p>
+      </details>`;
+  }
+
+  let timer = null;
+  async function refresh() {
+    try {
+      render(await PortalLive.fetchOverviewSnapshot());
+    } catch (e) {
+      el("global-err").hidden = false;
+      el("global-err").textContent = "刷新失败：" + (e.message || e);
+    }
+  }
+  function schedule() {
+    if (timer) clearInterval(timer);
+    timer = null;
+    if (el("auto-refresh").checked) timer = setInterval(refresh, 15000);
+  }
+  el("btn-refresh").onclick = refresh;
+  el("auto-refresh").onchange = schedule;
+  window.addEventListener("portal-token-change", refresh);
+  refresh();
+  schedule();
+})();
+  </script>
+</body>
+</html>

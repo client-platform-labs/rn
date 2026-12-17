@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>离线包发版台</title>
+  <link rel="stylesheet" href="/portal/portal-theme.css" />
+  <script src="/portal/portal-chrome.js"></script>
+  <script src="/portal/portal-live.js"></script>
+  <script src="/portal/portal-api.js"></script>
+  <style>
+    .js-layout {
+      display: grid;
+      grid-template-columns: 200px minmax(0, 1.2fr) minmax(280px, 0.9fr);
+      gap: 1rem;
+      align-items: start;
+    }
+    @media (max-width: 1100px) { .js-layout { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="page-head">
+    <div class="page-head-inner">
+      <div>
+        <div class="crumb"><a href="/portal/">发布台</a> / 离线包发版台</div>
+        <h1>离线包发版台</h1>
+        <p class="desc">按模块查看预发/生产候选，晋级、开灰度、步进与紧急控制。打包与签名仍走 CLI；灰度比例只读自 CP，不用本地假数据冒充。</p>
+      </div>
+      <div style="display:flex;gap:0.5rem;align-items:center;">
+        <span class="meta" id="fetched">尚未加载</span>
+        <button type="button" class="primary" id="btn-refresh">刷新</button>
+      </div>
+    </div>
+  </div>
+  <div class="main">
+    <div id="alert" class="alert" hidden></div>
+    <div class="js-layout">
+      <div class="panel">
+        <div class="panel-hd"><h2>业务模块</h2></div>
+        <div class="panel-bd pad mod-list" id="mods"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-hd">
+          <h2>候选列表</h2>
+          <div class="filters">
+            <label for="lane">环境</label>
+            <select id="lane">
+              <option value="all">全部</option>
+              <option value="staging">预发</option>
+              <option value="production">生产</option>
+            </select>
+            <input class="field" id="q" type="search" placeholder="搜索 update_id / digest" style="min-width:10rem" />
+          </div>
+        </div>
+        <div class="panel-bd" id="list"></div>
+      </div>
+      <div>
+        <div class="panel">
+          <div class="panel-hd"><h2>操作 / 灰度</h2></div>
+          <div class="panel-bd pad" id="detail"><p class="empty">先选择模块与候选。</p></div>
+        </div>
+        <div class="panel">
+          <div class="panel-hd"><h2>质量信号</h2></div>
+          <div class="panel-bd pad" id="quality"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-bd pad">
+            <h2 style="margin:0 0 0.35rem;font-size:0.95rem">还没有包？</h2>
+            <pre class="cli">ship update --module &lt;id&gt;
+ship sign --digest &lt;d&gt;
+ship release</pre>
+            <p class="hint">演示原型：<a href="/portal/js-lab">/portal/js-lab</a></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+(function () {
+  const state = {
+    moduleId: "",
+    modules: [],
+    lane: "all",
+    q: "",
+    rows: [],
+    selected: null,
+    rollouts: [],
+    quality: null,
+  };
+  const el = (id) => document.getElementById(id);
+  function esc(s) {
+    return String(s ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+  function role() {
+    return window.PortalChrome ? PortalChrome.getRoleView() : "platform";
+  }
+  function canMutate() {
+    const r = role();
+    return r === "js" || r === "platform";
+  }
+  function showAlert(kind, html) {
+    const n = el("alert");
+    if (!html) {
+      n.hidden = true;
+      n.innerHTML = "";
+      return;
+    }
+    n.hidden = false;
+    n.className = "alert " + (kind || "");
+    n.innerHTML = html;
+  }
+  function envLabel(ch) {
+    return ch === "production" ? "生产" : "预发";
+  }
+  function filtered() {
+    const q = state.q.trim().toLowerCase();
+    return state.rows.filter((r) => {
+      if (state.moduleId && r.module !== state.moduleId) return false;
+      if (state.lane !== "all" && r.channel !== state.lane) return false;
+      if (!q) return true;
+      return [r.label, r.updateId, r.digest, r.module].join(" ").toLowerCase().includes(q);
+    });
+  }
+  function rolloutFor(dig) {
+    return state.rollouts.find((r) => r.digest === dig) || null;
+  }
+  function renderMods() {
+    const box = el("mods");
+    if (!state.modules.length) {
+      box.innerHTML = `<p class="meta">尚无模块。先 release 进预发。</p>`;
+      return;
+    }
+    box.innerHTML = state.modules
+      .map(
+        (m) =>
+          `<button type="button" class="${m === state.moduleId ? "on" : ""}" data-m="${esc(m)}">${esc(m)}</button>`,
+      )
+      .join("");
+    box.querySelectorAll("button").forEach((b) => {
+      b.onclick = () => {
+        state.moduleId = b.dataset.m;
+        state.selected = null;
+        renderMods();
+        renderList();
+        renderDetail();
+        loadQuality();
+      };
+    });
+  }
+  function renderList() {
+    const list = filtered();
+    const box = el("list");
+    if (!state.rows.length) {
+      box.innerHTML = `<div class="empty"><strong>注册表尚无离线包</strong>按右侧命令 update → sign → release。</div>`;
+      return;
+    }
+    if (!list.length) {
+      box.innerHTML = `<div class="empty"><strong>当前筛选无候选</strong></div>`;
+      return;
+    }
+    box.innerHTML = `
+      <table>
+        <thead><tr><th>环境</th><th>update_id</th><th>平台</th><th>摘要</th></tr></thead>
+        <tbody>
+          ${list
+            .map((r) => {
+              const sel = state.selected && state.selected.digest === r.digest ? "sel" : "";
+              const cls = r.channel === "production" ? "production" : "staging";
+              return `<tr class="${sel}" data-digest="${esc(r.digest)}">
+                <td><span class="pill ${cls}">${envLabel(r.channel)}</span></td>
+                <td>${esc(r.updateId || r.label || "—")}</td>
+                <td><span class="pill plat">${esc(r.platform || "—")}</span></td>
+                <td class="mono">${esc((r.digest || "").slice(0, 10))}…</td>
+              </tr>`;
+            })
+            .join("")}
+        </tbody>
+      </table>`;
+    box.querySelectorAll("tr[data-digest]").forEach((tr) => {
+      tr.onclick = () => {
+        state.selected = state.rows.find((x) => x.digest === tr.dataset.digest) || null;
+        renderList();
+        renderDetail();
+      };
+    });
+  }
+  function renderDetail() {
+    const c = state.selected;
+    const box = el("detail");
+    if (!c) {
+      box.innerHTML = `<p class="empty" style="padding:0">先选择一条候选。</p>`;
+      return;
+    }
+    const ro = rolloutFor(c.digest);
+    const pct = PortalLive.rolloutPercent(ro);
+    const mutate = canMutate();
+    box.innerHTML = `
+      <div style="font-weight:600;margin-bottom:0.65rem">${esc(c.updateId || c.label || c.digest.slice(0, 12))}</div>
+      <div class="kv">
+        <div class="k">模块</div><div>${esc(c.module)}</div>
+        <div class="k">环境</div><div><span class="pill ${c.channel === "production" ? "production" : "staging"}">${envLabel(c.channel)}</span></div>
+        <div class="k">摘要</div><div class="mono">${esc(c.digest)}</div>
+        <div class="k">壳指纹</div><div class="mono">${esc(c.fingerprint || "—")}</div>
+        <div class="k">灰度</div><div>${ro ? esc(ro.phase || "—") + (pct == null ? "" : " · " + pct + "%") : "无进行中记录"}</div>
+      </div>
+      <div class="actions" id="acts"></div>
+      <div class="toast" id="toast"></div>
+      <p class="hint">回滚向导 = block 当前 + promote 上一生产包（不新造 rollback 服务）。</p>`;
+
+    const acts = el("acts");
+    const btns = [];
+    if (mutate && c.channel === "staging") {
+      btns.push(`<button type="button" class="primary" id="btn-promote">晋级生产</button>`);
+      btns.push(`<button type="button" id="btn-block">拉黑</button>`);
+    }
+    if (mutate && c.channel === "production") {
+      btns.push(`<button type="button" class="primary" id="btn-start">开灰度</button>`);
+      btns.push(`<button type="button" id="btn-advance">步进</button>`);
+      btns.push(`<button type="button" id="btn-pause">暂停灰度</button>`);
+      btns.push(`<button type="button" id="btn-resume">恢复灰度</button>`);
+      btns.push(`<button type="button" class="danger" id="btn-kill">Kill 此 update</button>`);
+      btns.push(`<button type="button" class="danger" id="btn-pause-mod">暂停模块</button>`);
+      btns.push(`<button type="button" id="btn-resume-mod">恢复模块</button>`);
+      btns.push(`<button type="button" id="btn-rollback">回滚向导</button>`);
+    }
+    if (!mutate) {
+      acts.innerHTML = `<div class="alert warn" style="margin:0">当前角色视图无权写操作。切到「离线包运维」或「平台运维」。</div>`;
+    } else {
+      acts.innerHTML = btns.join("") || `<span class="meta">当前候选无可用写操作。</span>`;
+    }
+
+    const toast = (msg, cls) => {
+      const t = el("toast");
+      t.textContent = msg;
+      t.className = "toast" + (cls ? " " + cls : "");
+    };
+    const run = (btnId, fn) => {
+      const b = el(btnId);
+      if (!b) return;
+      b.onclick = async () => {
+        b.disabled = true;
+        toast("执行中…");
+        try {
+          await fn();
+          toast("成功，正在刷新", "ok");
+          await load();
+        } catch (e) {
+          toast(PortalApi.formatError(e.message || e), "bad");
+          b.disabled = false;
+        }
+      };
+    };
+    run("btn-promote", () => PortalApi.promote(c.digest));
+    run("btn-block", () => {
+      const reason = prompt("拉黑原因", "ops-portal") || "ops-portal";
+      return PortalApi.block(c.digest, reason);
+    });
+    run("btn-start", () =>
+      PortalApi.rolloutStart({
+        business_module: c.module,
+        digest: c.digest,
+        update_id: c.updateId || c.label,
+      }),
+    );
+    run("btn-advance", () => PortalApi.rolloutAdvance(c.digest));
+    run("btn-pause", () => PortalApi.rolloutPause(c.digest));
+    run("btn-resume", () => PortalApi.rolloutResume(c.digest));
+    run("btn-kill", () => {
+      const reason = prompt("Kill 原因", "ops-portal-kill") || "ops-portal-kill";
+      return PortalApi.kill(c.module, [c.updateId || c.label].filter(Boolean), reason);
+    });
+    run("btn-pause-mod", () => {
+      const reason = prompt("暂停模块原因", "ops-portal-pause") || "ops-portal-pause";
+      return PortalApi.pauseModule(c.module, reason);
+    });
+    run("btn-resume-mod", () => PortalApi.resumeModule(c.module));
+    run("btn-rollback", async () => {
+      const prev = state.rows.find(
+        (r) => r.module === c.module && r.channel === "production" && r.digest !== c.digest,
+      );
+      if (!prev) throw new Error("找不到上一生产 digest，无法回滚向导");
+      if (!confirm(`将 block 当前 ${c.digest.slice(0, 10)}… 并 promote ${prev.digest.slice(0, 10)}… ？`)) {
+        throw new Error("已取消");
+      }
+      await PortalApi.block(c.digest, "rollback-wizard");
+      await PortalApi.promote(prev.digest);
+    });
+  }
+  function renderQuality() {
+    const box = el("quality");
+    const soft = state.quality;
+    if (!soft) {
+      box.innerHTML = `<p class="meta">尚未加载。</p>`;
+      return;
+    }
+    if (!soft.ok) {
+      box.innerHTML = `<div class="alert warn" style="margin:0">质量信号接口尚未接线（软失败）。晋级门禁仍以服务端为准。</div>`;
+      return;
+    }
+    const items = soft.data?.signals || soft.data?.items || [];
+    const rows = items
+      .slice(0, 10)
+      .map(
+        (s) =>
+          `<tr><td>${esc(s.signal_type || s.type || "—")}</td><td>${esc(s.severity || "—")}</td><td class="mono">${esc(s.digest || s.update_id || "—")}</td></tr>`,
+      )
+      .join("");
+    box.innerHTML = rows
+      ? `<table><thead><tr><th>类型</th><th>级别</th><th>关联</th></tr></thead><tbody>${rows}</tbody></table>`
+      : `<p class="meta">当前无未清除信号。</p>`;
+  }
+  async function loadQuality() {
+    state.quality = await PortalLive.fetchQualitySignals(state.moduleId || undefined);
+    renderQuality();
+  }
+  async function load() {
+    showAlert("", "");
+    el("fetched").textContent = "加载中…";
+    try {
+      const [rows, roll] = await Promise.all([
+        PortalLive.fetchJsBundles(state.moduleId || undefined),
+        PortalLive.fetchRollouts(),
+      ]);
+      state.rows = rows;
+      state.rollouts = roll.ok ? roll.data?.rollouts || [] : [];
+      state.modules = [...new Set(rows.map((r) => r.module).filter(Boolean))].sort();
+      if (!state.moduleId && state.modules[0]) state.moduleId = state.modules[0];
+      if (state.selected) {
+        state.selected = rows.find((r) => r.digest === state.selected.digest) || null;
+      }
+      if (!state.selected) {
+        const prefer = filtered()[0] || rows.find((r) => r.module === state.moduleId) || rows[0];
+        state.selected = prefer || null;
+      }
+      el("fetched").textContent =
+        "更新于 " +
+        new Date().toLocaleTimeString("zh-CN", { hour12: false }) +
+        " · " +
+        rows.length +
+        " 条";
+      if (!rows.length) showAlert("warn", "服务正常，但尚无离线包。空仓不是故障。");
+      if (!roll.ok) showAlert("warn", "灰度列表软失败：" + esc(roll.error || roll.status));
+      renderMods();
+      renderList();
+      renderDetail();
+      await loadQuality();
+    } catch (e) {
+      el("fetched").textContent = "加载失败";
+      if (e.status === 401) {
+        showAlert("bad", "需要访问令牌：请在顶栏填写 RN_CP_TOKEN。");
+      } else {
+        showAlert("bad", "无法读取离线包列表：" + esc(e.message || e));
+      }
+      state.rows = [];
+      state.selected = null;
+      renderMods();
+      renderList();
+      renderDetail();
+    }
+  }
+  el("lane").onchange = () => {
+    state.lane = el("lane").value;
+    renderList();
+  };
+  el("q").oninput = () => {
+    state.q = el("q").value;
+    renderList();
+  };
+  el("btn-refresh").onclick = load;
+  window.addEventListener("portal-token-change", load);
+  window.addEventListener("portal-role-change", () => renderDetail());
+  load();
+})();
+  </script>
+</body>
+</html>

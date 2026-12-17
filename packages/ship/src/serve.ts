@@ -243,7 +243,9 @@ function servePortalStatic(res: ServerResponse, rel: string): boolean {
   }
   const type = safe.endsWith(".js")
     ? "application/javascript; charset=utf-8"
-    : "text/html; charset=utf-8";
+    : safe.endsWith(".css")
+      ? "text/css; charset=utf-8"
+      : "text/html; charset=utf-8";
   res.writeHead(200, { "content-type": type });
   res.end(readFileSync(file));
   return true;
@@ -396,12 +398,35 @@ export function createControlPlane(options: {
           url.pathname === "/portal"
             ? ""
             : url.pathname.slice("/portal/".length);
-        if (sub === "" || sub === "host") {
-          sendHtml(res, 200, loadPortalHtml("host-distribution.html"));
+        // Ops console IA (#387): Overview | Host ops | JS ops.
+        if (sub === "" || sub === "overview") {
+          sendHtml(res, 200, loadPortalHtml("overview.html"));
+          return;
+        }
+        if (sub === "host") {
+          sendHtml(res, 200, loadPortalHtml("host-ops.html"));
           return;
         }
         if (sub === "js") {
+          sendHtml(res, 200, loadPortalHtml("js-ops.html"));
+          return;
+        }
+        // Install page stub (#388 contract) — digest from path.
+        if (sub === "install" || sub.startsWith("install/")) {
+          sendHtml(res, 200, loadPortalHtml("install.html"));
+          return;
+        }
+        // Map E high-fidelity demos — not daily ops entry.
+        if (sub === "host-lab") {
+          sendHtml(res, 200, loadPortalHtml("host-distribution.html"));
+          return;
+        }
+        if (sub === "js-lab") {
           sendHtml(res, 200, loadPortalHtml("js-offline-publish.html"));
+          return;
+        }
+        if (sub === "relation") {
+          sendHtml(res, 200, loadPortalHtml("shell-bundle-relation.html"));
           return;
         }
         if (servePortalStatic(res, sub)) return;
@@ -1453,8 +1478,11 @@ function printBanner(handle: ControlPlaneHandle, label: string): void {
   console.error(
     `  service: ${CP_SERVICE_NAME} mode=${serviceMode} storage=${storage}`,
   );
-  console.error("  GET  /v1/service | /health");
+  console.error("  GET  /v1/service | /health | /ready");
   console.error("  GET  /  (thin CP Web console)");
+  console.error(
+    "  GET  /portal/ | /portal/host | /portal/js | /portal/install/:digest  (ops portal)",
+  );
   console.error("  GET  /v1/candidates?lane=  (host APK + download_url)");
   console.error("  GET  /v1/artifacts/:digest  (Map E host download)");
   console.error("  GET  /v1/js-updates?lane=&module=  (Map E JS train)");
