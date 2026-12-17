@@ -18,7 +18,7 @@
 | Ver | 内容 |
 |-----|------|
 | 001 | 基线：与现网 `registry-sqlite.ts` 对齐的核心表 |
-| 002 | 运维闭环：`install_events`、`quality_signals`、`cp_audit_events`、`schema_migrations` |
+| 002 | 运维闭环：`install_events`、`quality_signals`、`cp_audit_events`、`schema_migrations`（壳装包 + 离线包发版共用，见 #385/#386） |
 
 ## 示例（本地 SQLite）
 
