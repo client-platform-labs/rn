@@ -16,7 +16,8 @@ node packages/ship/bin/ship.mjs cp-serve --port 4040 --host 127.0.0.1
 | URL | 谁用 | 一句话 |
 |-----|------|--------|
 | http://127.0.0.1:4040/portal/ | 所有人先看 | 服务正不正常、预发/生产有多少包、下一步去哪 |
-| http://127.0.0.1:4040/portal/host | 壳运维 | 可装的宿主包列表与装测说明（忽略「演示」按钮） |
+| http://127.0.0.1:4040/portal/host | 壳运维 | **开箱装包台**：真实候选 → 下载 / adb 命令 / 晋级 |
+| http://127.0.0.1:4040/portal/host-lab | 研发演示 | Map E 高保真原型（含模拟数据，非日常入口） |
 | http://127.0.0.1:4040/portal/js | 离线包运维 | 模块版本、灰度与晋级（忽略「演示」按钮） |
 | http://127.0.0.1:4040/portal/shell-bundle-relation.html | 联调 | 壳与离线包依赖关系 |
 
@@ -46,8 +47,9 @@ node packages/ship/bin/ship.mjs cp-serve --port 4040 --host 127.0.0.1
 | 文件 | 用途 |
 |------|------|
 | `overview.html` | 总览 |
-| `host-distribution.html` | 壳装包台 |
-| `js-offline-publish.html` | JS 发版台 |
+| `host-ops.html` | 壳装包台（运维入口） |
+| `host-distribution.html` | 壳演示原型（`/portal/host-lab`） |
+| `js-offline-publish.html` | JS 发版台（仍偏原型） |
 | `shell-bundle-relation.html` | 关系图 |
 | `portal-chrome.js` | 导航 + Bearer |
 | `portal-live.js` | 只读 API 水合 |

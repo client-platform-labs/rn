@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>壳装包台</title>
+  <script src="/portal/portal-chrome.js"></script>
+  <script src="/portal/portal-live.js"></script>
+  <script src="/portal/portal-api.js"></script>
+  <style>
+    :root {
+      --bg: #0b100e; --panel: #141c18; --panel2: #1a241e; --text: #e8eee9;
+      --muted: #84948a; --line: #26332a; --ok: #3d9a6a; --warn: #c4a035;
+      --danger: #c45c5c; --accent: #5a9e6e;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 14px/1.5 "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif; background: var(--bg); color: var(--text); }
+    header.app {
+      display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
+      padding: 1rem 1.25rem; border-bottom: 1px solid var(--line); background: var(--panel);
+    }
+    header h1 { margin: 0; font-size: 1.15rem; }
+    header .sub { color: var(--muted); font-size: 0.88rem; margin-top: 0.35rem; max-width: 42rem; }
+    .main { padding: 1.1rem 1.25rem 2.5rem; max-width: 1100px; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.85rem; }
+    button, .btn {
+      appearance: none; border: 1px solid var(--line); background: var(--panel2); color: var(--text);
+      padding: 0.4rem 0.75rem; border-radius: 4px; cursor: pointer; font: inherit; text-decoration: none; display: inline-block;
+    }
+    button:hover, .btn:hover { border-color: var(--accent); }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+    .seg button { border: 0; border-radius: 0; background: transparent; }
+    .seg button.on { background: #1a2a20; color: #fff; }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 1rem; margin-bottom: 0.85rem; }
+    .card h3 { margin: 0 0 0.55rem; font-size: 0.95rem; }
+    .lead { color: var(--muted); font-size: 0.86rem; margin: -0.2rem 0 0.75rem; }
+    .grid2 { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 0.85rem; }
+    @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { text-align: left; padding: 0.5rem 0.4rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
+    th { color: var(--muted); font-weight: 500; font-size: 0.78rem; }
+    tr { cursor: pointer; }
+    tr:hover { background: #162018; }
+    tr.sel { background: #1a2a20; }
+    .pill { display: inline-block; padding: 0.1rem 0.45rem; border-radius: 999px; font-size: 0.72rem; border: 1px solid var(--line); }
+    .pill.ok { color: var(--ok); border-color: #2f6b4a; }
+    .pill.warn { color: var(--warn); border-color: #6b5a20; }
+    .pill.bad { color: var(--danger); border-color: #6b2f2f; }
+    .mono { font-family: ui-monospace, Menlo, monospace; font-size: 0.78rem; word-break: break-all; }
+    pre.cli {
+      background: #0e1410; border: 1px solid var(--line); border-radius: 8px;
+      padding: 0.75rem; overflow: auto; font: 0.78rem/1.45 ui-monospace, Menlo, monospace; margin: 0.4rem 0 0;
+      white-space: pre-wrap;
+    }
+    .err { color: #f0c0c0; background: #2a1515; border: 1px solid #6b2f2f; border-radius: 8px; padding: 0.75rem; margin-bottom: 0.85rem; }
+    .empty { color: var(--muted); padding: 1.25rem 0.25rem; }
+    .kv { display: grid; grid-template-columns: 5.5rem 1fr; gap: 0.35rem 0.6rem; font-size: 0.88rem; }
+    .kv .k { color: var(--muted); }
+    .msg { font-size: 0.85rem; color: var(--muted); min-height: 1.2em; }
+    .msg.ok { color: var(--ok); }
+    .msg.bad { color: #f0c0c0; }
+    .foot { color: var(--muted); font-size: 0.8rem; margin-top: 1rem; }
+    .foot a { color: #8ec4a0; }
+  </style>
+</head>
+<body>
+  <header class="app">
+    <div>
+      <h1>壳装包台</h1>
+      <div class="sub">只展示注册表里真实的宿主安装包（APK/IPA）。选中一条 → 下载或按命令装到手机。构建壳请用命令行，本页不做演示数据。</div>
+    </div>
+    <div class="toolbar">
+      <button type="button" class="primary" id="btn-refresh">刷新列表</button>
+    </div>
+  </header>
+  <div class="main">
+    <div id="err" class="err" hidden></div>
+    <div class="toolbar">
+      <span class="lead" style="margin:0">环境：</span>
+      <div class="seg" id="lane-seg">
+        <button type="button" data-lane="staging" class="on">预发</button>
+        <button type="button" data-lane="production">生产</button>
+        <button type="button" data-lane="all">全部</button>
+      </div>
+      <span class="lead" style="margin:0">平台：</span>
+      <div class="seg" id="plat-seg">
+        <button type="button" data-plat="all" class="on">全部</button>
+        <button type="button" data-plat="android">Android</button>
+        <button type="button" data-plat="ios">iOS</button>
+      </div>
+      <span class="msg" id="status"></span>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <h3>可装包列表</h3>
+        <p class="lead">数据来自发布服务 <code>/v1/candidates</code>。空列表 = 还没 release 进该环境，不是页面坏了。</p>
+        <div id="list-wrap"></div>
+      </div>
+      <div class="card">
+        <h3>选中包 · 怎么装</h3>
+        <div id="detail"><p class="empty">先在左侧点选一条。</p></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>还没有包时 · 构建进预发</h3>
+      <p class="lead">在应用工程目录执行（路径按本机修改）：</p>
+      <pre class="cli">cd /Users/xuwei/Work/code/tiangong-host
+ship build --platform android --profile release
+ship release --install
+# 然后回到本页点「刷新列表」</pre>
+    </div>
+
+    <p class="foot">
+      需要旧版演示原型（含模拟装机）→ <a href="/portal/host-lab">/portal/host-lab</a>（非运维日常入口）
+    </p>
+  </div>
+  <script>
+(function () {
+  const state = {
+    lane: "staging",
+    platform: "all",
+    rows: [],
+    selected: null,
+  };
+
+  const el = (id) => document.getElementById(id);
+
+  function esc(s) {
+    return String(s ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function setMsg(text, cls) {
+    const n = el("status");
+    n.textContent = text || "";
+    n.className = "msg" + (cls ? " " + cls : "");
+  }
+
+  function setErr(text) {
+    const n = el("err");
+    if (!text) {
+      n.hidden = true;
+      n.textContent = "";
+      return;
+    }
+    n.hidden = false;
+    n.textContent = text;
+  }
+
+  function filtered() {
+    return state.rows.filter((r) => {
+      if (state.lane !== "all" && r.lane !== state.lane) return false;
+      if (state.platform !== "all" && (r.platform || "android") !== state.platform) return false;
+      return true;
+    });
+  }
+
+  function renderList() {
+    const list = filtered();
+    const wrap = el("list-wrap");
+    if (!list.length) {
+      wrap.innerHTML = `<p class="empty">当前筛选下没有宿主包。<br>切到「全部」看看，或按下方命令先 release 进预发。</p>`;
+      return;
+    }
+    wrap.innerHTML = `
+      <table>
+        <thead>
+          <tr>
+            <th>环境</th>
+            <th>平台</th>
+            <th>名称 / 版本</th>
+            <th>摘要</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${list
+            .map((r) => {
+              const sel = state.selected && state.selected.digest === r.digest ? "sel" : "";
+              const env = r.lane === "production" ? "生产" : "预发";
+              const pill = r.lane === "production" ? "ok" : "warn";
+              return `<tr class="${sel}" data-digest="${esc(r.digest)}">
+                <td><span class="pill ${pill}">${env}</span></td>
+                <td>${esc(r.platform || "android")}</td>
+                <td>${esc(r.label || r.releaseId || r.artifact || "—")}</td>
+                <td class="mono">${esc((r.digest || "").slice(0, 12))}…</td>
+              </tr>`;
+            })
+            .join("")}
+        </tbody>
+      </table>`;
+    wrap.querySelectorAll("tr[data-digest]").forEach((tr) => {
+      tr.addEventListener("click", () => {
+        state.selected = state.rows.find((x) => x.digest === tr.dataset.digest) || null;
+        renderList();
+        renderDetail();
+      });
+    });
+  }
+
+  function renderDetail() {
+    const c = state.selected;
+    const box = el("detail");
+    if (!c) {
+      box.innerHTML = `<p class="empty">先在左侧点选一条。</p>`;
+      return;
+    }
+    const url = c.blobUri || `/v1/artifacts/${encodeURIComponent(c.digest)}`;
+    const abs = new URL(url, location.origin).href;
+    const isAndroid = (c.platform || "android") === "android";
+    const env = c.lane === "production" ? "生产" : "预发";
+    const installCmd = isAndroid
+      ? `# 下载后安装（USB 调试已开）
+curl -fsSL -o /tmp/host.apk '${abs}'
+adb install -r /tmp/host.apk
+adb shell am start -n <你的包名>/android.intent.category.LAUNCHER`
+      : `# iOS：用 Safari 打开下载链接，或配置 itms-services（企业签/adhoc）
+# 本页提供直链；完整 OTA 清单见运维手册
+open '${abs}'`;
+
+    box.innerHTML = `
+      <div class="kv">
+        <div class="k">环境</div><div>${esc(env)}</div>
+        <div class="k">平台</div><div>${esc(c.platform || "android")}</div>
+        <div class="k">名称</div><div>${esc(c.label || c.releaseId || "—")}</div>
+        <div class="k">文件</div><div class="mono">${esc(c.artifact || c.path || "—")}</div>
+        <div class="k">摘要</div><div class="mono">${esc(c.digest)}</div>
+        <div class="k">指纹</div><div class="mono">${esc(c.fingerprint || "—")}</div>
+      </div>
+      <div style="margin-top:0.85rem; display:flex; flex-wrap:wrap; gap:0.4rem;">
+        <a class="btn primary" href="${esc(url)}" download>下载安装包</a>
+        <button type="button" id="btn-copy-url">复制下载链接</button>
+        <button type="button" id="btn-copy-cmd">复制装机命令</button>
+        ${
+          c.lane !== "production"
+            ? `<button type="button" id="btn-promote">晋级到生产</button>`
+            : ""
+        }
+      </div>
+      <pre class="cli" id="install-cli">${esc(installCmd)}</pre>
+      <p class="lead" style="margin-top:0.65rem">晋级会调用已有接口 <code>POST /v1/promote</code>；若服务器开了访问令牌，请先在顶栏填写。</p>
+      <p class="msg" id="action-msg"></p>
+    `;
+
+    el("btn-copy-url").onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(abs);
+        el("action-msg").textContent = "下载链接已复制";
+        el("action-msg").className = "msg ok";
+      } catch {
+        el("action-msg").textContent = "复制失败，请手动选中链接";
+        el("action-msg").className = "msg bad";
+      }
+    };
+    el("btn-copy-cmd").onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(installCmd);
+        el("action-msg").textContent = "装机命令已复制";
+        el("action-msg").className = "msg ok";
+      } catch {
+        el("action-msg").textContent = "复制失败，请手动选中下方命令";
+        el("action-msg").className = "msg bad";
+      }
+    };
+    const promo = el("btn-promote");
+    if (promo) {
+      promo.onclick = async () => {
+        promo.disabled = true;
+        el("action-msg").textContent = "正在晋级…";
+        el("action-msg").className = "msg";
+        try {
+          await PortalApi.promote(c.digest);
+          el("action-msg").textContent = "已晋级生产，正在刷新列表";
+          el("action-msg").className = "msg ok";
+          await load();
+        } catch (e) {
+          el("action-msg").textContent =
+            "晋级失败：" + (PortalApi.formatError(e.message || e) || e);
+          el("action-msg").className = "msg bad";
+          promo.disabled = false;
+        }
+      };
+    }
+  }
+
+  async function load() {
+    setErr("");
+    setMsg("加载中…");
+    try {
+      const rows = await PortalLive.fetchHostCandidates();
+      state.rows = rows;
+      if (state.selected) {
+        state.selected = rows.find((r) => r.digest === state.selected.digest) || null;
+      }
+      if (!state.selected && rows.length) {
+        const prefer =
+          rows.find((r) => r.lane === state.lane) ||
+          rows.find((r) => r.lane === "staging") ||
+          rows[0];
+        state.selected = prefer;
+      }
+      setMsg(`共 ${rows.length} 个宿主包 · 当前筛选 ${filtered().length} 条`, "ok");
+      renderList();
+      renderDetail();
+    } catch (e) {
+      const status = e.status;
+      if (status === 401) {
+        setErr("需要访问令牌：请在顶部填写与服务器 RN_CP_TOKEN 相同的值后刷新。");
+      } else {
+        setErr(
+          "拉不到宿主列表。确认 cp-serve 在跑，且当前工程目录下有 .rn/delivery。详情：" +
+            (e.message || e),
+        );
+      }
+      setMsg("加载失败", "bad");
+      state.rows = [];
+      state.selected = null;
+      renderList();
+      renderDetail();
+    }
+  }
+
+  el("lane-seg").querySelectorAll("button").forEach((b) => {
+    b.onclick = () => {
+      state.lane = b.dataset.lane;
+      el("lane-seg").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+      renderList();
+      setMsg(`共 ${state.rows.length} 个宿主包 · 当前筛选 ${filtered().length} 条`);
+    };
+  });
+  el("plat-seg").querySelectorAll("button").forEach((b) => {
+    b.onclick = () => {
+      state.platform = b.dataset.plat;
+      el("plat-seg").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+      renderList();
+      setMsg(`共 ${state.rows.length} 个宿主包 · 当前筛选 ${filtered().length} 条`);
+    };
+  });
+  el("btn-refresh").onclick = load;
+  window.addEventListener("portal-token-change", load);
+
+  load();
+})();
+  </script>
+</body>
+</html>

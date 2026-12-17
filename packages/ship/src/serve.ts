@@ -396,12 +396,17 @@ export function createControlPlane(options: {
           url.pathname === "/portal"
             ? ""
             : url.pathname.slice("/portal/".length);
-        // Ops console IA: Overview | Host | JS (Map E prototypes + overview).
+        // Ops console IA: Overview | Host ops | JS (prototype until js-ops lands).
         if (sub === "" || sub === "overview") {
           sendHtml(res, 200, loadPortalHtml("overview.html"));
           return;
         }
         if (sub === "host") {
+          sendHtml(res, 200, loadPortalHtml("host-ops.html"));
+          return;
+        }
+        // Map E high-fidelity demo — not the ops entry.
+        if (sub === "host-lab") {
           sendHtml(res, 200, loadPortalHtml("host-distribution.html"));
           return;
         }

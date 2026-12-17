@@ -103,7 +103,7 @@
       <div class="pc-nav">
         <span class="pc-brand">发布台</span>
         <a href="/portal/" data-page="overview" class="${page === "overview" ? "on" : ""}">总览（先看这）</a>
-        <a href="/portal/host" data-page="host" class="${page === "host" ? "on" : ""}">壳（安装包）</a>
+        <a href="/portal/host" data-page="host" class="${page === "host" ? "on" : ""}">壳装包台</a>
         <a href="/portal/js" data-page="js" class="${page === "js" ? "on" : ""}">离线包（JS）</a>
         <a href="/portal/shell-bundle-relation.html" data-page="relation" class="${page === "relation" ? "on" : ""}">壳与包关系</a>
       </div>

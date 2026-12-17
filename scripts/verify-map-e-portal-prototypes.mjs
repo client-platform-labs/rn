@@ -48,10 +48,17 @@ try {
 
   const hostHtml = await (await fetch(`${base}/portal/host`)).text();
   step(
-    "GET /portal/host",
+    "GET /portal/host ops",
     hostHtml.includes("portal-live.js") &&
       hostHtml.includes("portal-chrome.js") &&
-      hostHtml.includes("产品门户"),
+      hostHtml.includes("壳装包台") &&
+      hostHtml.includes("/v1/candidates"),
+  );
+
+  const hostLab = await (await fetch(`${base}/portal/host-lab`)).text();
+  step(
+    "GET /portal/host-lab prototype",
+    hostLab.includes("portal-live.js") && hostLab.includes("模拟"),
   );
 
   const jsHtml = await (await fetch(`${base}/portal/js`)).text();
