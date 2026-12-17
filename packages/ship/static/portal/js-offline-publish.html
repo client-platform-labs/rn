@@ -4,6 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>离线包发布台（接分发 API）</title>
+  <script src="/portal/portal-chrome.js"></script>
   <script src="/portal/portal-live.js"></script>
   <script src="/portal/portal-api.js"></script>
   <style>
@@ -621,7 +622,7 @@ function renderNav(w) {
           `<button data-mod="${id}" class="${w.moduleId === id ? "active" : ""}">${id}</button>`,
       )
       .join("")}
-    <p class="hint" style="margin-top:0.75rem">测试包 = staging 验证；生产包 = 灰度/全量。强制拉包仅用于装测。壳↔包完整图见关系视图。</p>
+    <p class="hint" style="margin-top:0.75rem">测试包 = staging；生产包 = 灰度/全量。签名/update 仍走 CLI：<code>ship update</code> · <code>ship sign</code> · <code>ship release</code>。本页可 promote / rollout（需 Bearer）。</p>
   `;
   document.querySelectorAll("#side-nav [data-view]").forEach((b) => {
     b.onclick = () => {

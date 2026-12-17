@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>发布部署总览 · CP Portal</title>
+  <script src="/portal/portal-chrome.js"></script>
+  <script src="/portal/portal-live.js"></script>
+  <style>
+    :root {
+      --bg: #0b0f14; --panel: #141b24; --panel2: #1a2330; --text: #e8eef5;
+      --muted: #8494a7; --line: #263041; --ok: #3d9a6a; --warn: #c4a035;
+      --danger: #c45c5c; --accent: #4a8fd4;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 13px/1.45 "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif; background: var(--bg); color: var(--text); }
+    .banner { background: linear-gradient(90deg, #1a2838, #1a222c); border-bottom: 1px solid #2a4058; padding: 0.45rem 1rem; font-size: 0.75rem; color: #b8c8d8; }
+    .banner strong { color: #fff; }
+    header.app { display: flex; justify-content: space-between; gap: 1rem; padding: 0.85rem 1.1rem; border-bottom: 1px solid var(--line); background: var(--panel); align-items: center; }
+    header h1 { margin: 0; font-size: 1rem; }
+    header .sub { color: var(--muted); font-size: 0.78rem; margin-top: 0.2rem; }
+    button {
+      appearance: none; border: 1px solid var(--line); background: var(--panel2); color: var(--text);
+      padding: 0.35rem 0.65rem; border-radius: 4px; cursor: pointer; font: inherit;
+    }
+    button:hover { border-color: var(--accent); }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .main { padding: 1rem 1.1rem 2.5rem; max-width: 1100px; }
+    .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+    @media (max-width: 900px) { .grid3, .grid2 { grid-template-columns: 1fr; } }
+    .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 0.85rem; margin-bottom: 0.75rem; }
+    h3 { margin: 0 0 0.55rem; font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+    .stat { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 0.75rem; }
+    .stat .n { font-size: 1.35rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .stat .l { color: var(--muted); font-size: 0.75rem; margin-top: 0.15rem; }
+    .kv { display: grid; grid-template-columns: 7.5rem 1fr; gap: 0.3rem 0.5rem; font-size: 0.82rem; }
+    .kv .k { color: var(--muted); }
+    .kv .v { font-family: ui-monospace, Menlo, monospace; font-size: 0.76rem; word-break: break-all; }
+    .pill { display: inline-block; padding: 0.1rem 0.4rem; border-radius: 999px; font-size: 0.68rem; border: 1px solid var(--line); }
+    .pill.ok { color: var(--ok); border-color: #2f6b4a; }
+    .pill.bad { color: var(--danger); border-color: #6b2f2f; }
+    .pill.warn { color: var(--warn); border-color: #6b5a20; }
+    .hint { color: var(--muted); font-size: 0.78rem; }
+    .err { color: #f0c0c0; background: #2a1515; border: 1px solid #6b2f2f; border-radius: 6px; padding: 0.65rem 0.75rem; margin-bottom: 0.75rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+    th, td { text-align: left; padding: 0.4rem 0.3rem; border-bottom: 1px solid var(--line); }
+    th { color: var(--muted); font-weight: 500; }
+    .mono { font-family: ui-monospace, Menlo, monospace; font-size: 0.75rem; }
+    pre.cli {
+      background: #0e1319; border: 1px solid var(--line); border-radius: 6px;
+      padding: 0.65rem 0.75rem; overflow: auto; font: 0.72rem/1.45 ui-monospace, Menlo, monospace; color: #c8d4e0;
+    }
+    .row-actions { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.5rem; align-items: center; }
+    a.link { color: #8ec4ff; }
+  </style>
+</head>
+<body>
+  <div class="banner">
+    <strong>运维总览 · LIVE</strong>
+    <span>对接已有 CP 端点（health / ready / service / candidates / js-updates / rollouts / devices）。写操作仍在 Host / JS 页或 CLI。</span>
+  </div>
+  <header class="app">
+    <div>
+      <h1>壳列车 + 离线包列车 · 发布部署总览</h1>
+      <div class="sub">平台运维看健康 · 壳运维进 Host · 离线包运维进 JS — 非多租户 SaaS</div>
+    </div>
+    <div class="row-actions">
+      <button type="button" class="primary" id="btn-refresh">刷新</button>
+      <label class="hint"><input type="checkbox" id="auto-refresh" checked /> 每 15s 自动刷新</label>
+    </div>
+  </header>
+  <div class="main">
+    <div id="global-err" hidden class="err"></div>
+    <div class="grid3" id="health-stats"></div>
+    <div class="grid2">
+      <div class="card" id="service-card"></div>
+      <div class="card" id="lane-card"></div>
+    </div>
+    <div class="grid2">
+      <div class="card" id="rollout-card"></div>
+      <div class="card" id="cli-card"></div>
+    </div>
+    <div class="card" id="roles-card"></div>
+  </div>
+  <script>
+(function () {
+  const el = (id) => document.getElementById(id);
+
+  function pill(ok, label) {
+    return `<span class="pill ${ok ? "ok" : "bad"}">${label}</span>`;
+  }
+
+  function esc(s) {
+    return String(s ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+  }
+
+  function render(snap) {
+    const errBox = el("global-err");
+    const cpDown = !snap.health.ok && !snap.ready.ok && !snap.service.ok;
+    if (cpDown) {
+      errBox.hidden = false;
+      errBox.textContent =
+        "无法连接 CP（health/ready/service 均失败）。请先启动：node packages/ship/bin/ship.mjs cp-serve --port 4040";
+    } else if (snap.health.status === 401 || snap.service.status === 401) {
+      errBox.hidden = false;
+      errBox.textContent = "401：顶栏填写与服务端 RN_CP_TOKEN 一致的 Bearer 后刷新。";
+    } else {
+      errBox.hidden = true;
+    }
+
+    const h = snap.health.ok ? snap.health.data : null;
+    const r = snap.ready.ok ? snap.ready.data : null;
+    const svc = snap.service.ok ? snap.service.data : null;
+
+    el("health-stats").innerHTML = `
+      <div class="stat">
+        <div class="n">${snap.health.ok ? pill(true, "UP") : pill(false, "DOWN")}</div>
+        <div class="l">GET /health ${snap.health.ok ? "" : esc(snap.health.error)}</div>
+      </div>
+      <div class="stat">
+        <div class="n">${snap.ready.ok && r?.ok ? pill(true, "READY") : pill(false, snap.ready.ok ? "NOT READY" : "DOWN")}</div>
+        <div class="l">GET /ready ${r ? `registry=${r.checks?.registry} artifacts=${r.checks?.artifacts_dir} writable=${r.writable}` : esc(snap.ready.error || "")}</div>
+      </div>
+      <div class="stat">
+        <div class="n">${esc(svc?.mode || "—")}</div>
+        <div class="l">service · storage=${esc(svc?.storage || "—")} · auth=${svc?.auth?.single_token ? "token" : "open"}</div>
+      </div>`;
+
+    el("service-card").innerHTML = `
+      <h3>项目 / Registry 摘要</h3>
+      <div class="kv">
+        <div class="k">projectRoot</div><div class="v">${esc(svc?.projectRoot || h?.projectRoot || "—")}</div>
+        <div class="k">api</div><div class="v">${esc(svc?.api || h?.api || "—")}</div>
+        <div class="k">replaceable</div><div class="v">${svc?.replaceable_backend == null ? "—" : String(svc.replaceable_backend)}</div>
+        <div class="k">modules</div><div class="v">${snap.modules.length ? esc(snap.modules.join(", ")) : "（空）"}</div>
+        <div class="k">devices</div><div class="v">${snap.deviceCount}</div>
+        <div class="k">fetched</div><div class="v">${esc(snap.fetchedAt)}</div>
+      </div>
+      <p class="hint" style="margin-top:0.55rem">空 registry 是合法空态；用 CLI 写入制品后再刷新。</p>`;
+
+    const st = snap.lanes.staging;
+    const pr = snap.lanes.production;
+    el("lane-card").innerHTML = `
+      <h3>Lane 概况</h3>
+      <table>
+        <thead><tr><th>lane</th><th>壳候选</th><th>JS 候选</th><th>状态</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>staging</td>
+            <td>${st.hosts}</td>
+            <td>${st.js}</td>
+            <td>${st.hostOk && st.jsOk ? pill(true, "ok") : pill(false, esc(st.hostError || st.jsError || "err"))}</td>
+          </tr>
+          <tr>
+            <td>production</td>
+            <td>${pr.hosts}</td>
+            <td>${pr.js}</td>
+            <td>${pr.hostOk && pr.jsOk ? pill(true, "ok") : pill(false, esc(pr.hostError || pr.jsError || "err"))}</td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="row-actions">
+        <a class="link" href="/portal/host">打开壳装包台 →</a>
+        <a class="link" href="/portal/js">打开离线包发版台 →</a>
+      </div>`;
+
+    const rows = (snap.rollouts || [])
+      .map(
+        (r) => `<tr>
+          <td class="mono">${esc(r.business_module)}</td>
+          <td class="mono">${esc((r.digest || "").slice(0, 12))}…</td>
+          <td>${esc(r.phase || "—")}</td>
+          <td>${r.percent == null ? "—" : r.percent + "%"}</td>
+          <td class="mono">${esc(r.update_id || "—")}</td>
+        </tr>`,
+      )
+      .join("");
+    el("rollout-card").innerHTML = `
+      <h3>灰度 Rollouts（只读）</h3>
+      ${
+        rows
+          ? `<table><thead><tr><th>module</th><th>digest</th><th>phase</th><th>%</th><th>update_id</th></tr></thead><tbody>${rows}</tbody></table>`
+          : `<p class="hint">无进行中的灰度。在 <a class="link" href="/portal/js">JS 页</a> 对 staging 包开灰度，或 CLI <code>ship …</code> / POST /v1/rollout/start。</p>`
+      }`;
+
+    el("cli-card").innerHTML = `
+      <h3>本地启动 / CLI 边界</h3>
+      <pre class="cli"># 在应用仓（含 .rn/delivery）cwd 下：
+node /path/to/rn/packages/ship/bin/ship.mjs cp-serve --port 4040
+# 浏览器：http://127.0.0.1:4040/portal/
+
+# 壳构建 / 装机（不进 rn CLI）
+ship build --platform android --profile release
+ship release --install
+
+# JS 离线包钢线
+ship update --module &lt;id&gt;
+ship sign --digest &lt;d&gt;
+ship release
+ship promote --digest &lt;d&gt;   # 或在 JS 页触发（需 Bearer）</pre>
+      <p class="hint">签名、商店提审、新写 API：不做。缺写能力时复制上面 CLI。</p>`;
+
+    el("roles-card").innerHTML = `
+      <h3>三角色 ↔ 本台入口</h3>
+      <table>
+        <thead><tr><th>角色</th><th>本台</th><th>UI 可做</th><th>仍走 CLI</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>平台运维</td>
+            <td>总览</td>
+            <td>health/ready/service、lane 摘要、rollout 只读</td>
+            <td>cp-serve 起停、registry 备份、密钥、DR</td>
+          </tr>
+          <tr>
+            <td>壳运维</td>
+            <td><a class="link" href="/portal/host">Host</a></td>
+            <td>候选列表、下载/装测提示、promote（若已有 API）</td>
+            <td>ship build / validate / release --install</td>
+          </tr>
+          <tr>
+            <td>离线包运维</td>
+            <td><a class="link" href="/portal/js">JS</a></td>
+            <td>模块/候选、rollout start/advance、promote、kill</td>
+            <td>update / sign / quality gate 证据</td>
+          </tr>
+        </tbody>
+      </table>`;
+  }
+
+  let timer = null;
+
+  async function refresh() {
+    try {
+      const snap = await PortalLive.fetchOverviewSnapshot();
+      render(snap);
+    } catch (e) {
+      el("global-err").hidden = false;
+      el("global-err").textContent = "刷新失败：" + (e.message || e);
+    }
+  }
+
+  function schedule() {
+    if (timer) clearInterval(timer);
+    timer = null;
+    if (el("auto-refresh").checked) {
+      timer = setInterval(refresh, 15000);
+    }
+  }
+
+  el("btn-refresh").addEventListener("click", refresh);
+  el("auto-refresh").addEventListener("change", schedule);
+  window.addEventListener("portal-token-change", refresh);
+
+  refresh();
+  schedule();
+})();
+  </script>
+</body>
+</html>

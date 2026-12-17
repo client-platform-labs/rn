@@ -1,7 +1,9 @@
 /**
- * Map E E-T10 — hydrate high-fidelity portal prototypes from Distribution API.
+ * Map E E-T10 + ops overview — hydrate portal from Distribution / CP API.
  */
 (function (global) {
+  const TOKEN_KEY = "rn_cp_token";
+
   /** dist-staging.tiangong.local → 预发；dist.tiangong.local → 生产 */
   function defaultLaneFromHost() {
     const h = (global.location?.hostname || "").toLowerCase();
@@ -15,28 +17,65 @@
     return lane === "staging" ? "test" : "production";
   }
 
+  function readToken() {
+    if (global.PortalChrome && typeof global.PortalChrome.getToken === "function") {
+      return global.PortalChrome.getToken();
+    }
+    try {
+      return localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY) || "";
+    } catch {
+      return "";
+    }
+  }
+
   function authHeaders() {
-    ensureDefaultToken();
-    const token = sessionStorage.getItem("rn_cp_token") || "";
+    const token = readToken();
     const headers = {};
     if (token) headers.authorization = `Bearer ${token}`;
     return headers;
   }
 
-  /** 默认 token=dev，便于本机 portal 写操作；可用 ?token= 覆盖 */
+  /**
+   * Optional ?token= absorb (chrome also does this). No hardcoded default secret.
+   */
   function ensureDefaultToken() {
-    if (sessionStorage.getItem("rn_cp_token")) return;
-    const q = new URLSearchParams(global.location?.search || "").get("token");
-    sessionStorage.setItem("rn_cp_token", (q || "dev").trim());
+    if (global.PortalChrome) return;
+    try {
+      if (localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY)) return;
+      const q = new URLSearchParams(global.location?.search || "").get("token");
+      if (q == null || q === "") return;
+      const t = String(q).trim();
+      localStorage.setItem(TOKEN_KEY, t);
+      sessionStorage.setItem(TOKEN_KEY, t);
+    } catch {
+      /* ignore */
+    }
   }
 
   async function fetchJson(path) {
+    ensureDefaultToken();
     const res = await fetch(path, { headers: authHeaders() });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      throw new Error(data.error || res.statusText || String(res.status));
+      const err = new Error(data.error || res.statusText || String(res.status));
+      err.status = res.status;
+      err.body = data;
+      throw err;
     }
     return data;
+  }
+
+  async function fetchJsonSoft(path) {
+    try {
+      return { ok: true, data: await fetchJson(path) };
+    } catch (e) {
+      return {
+        ok: false,
+        status: e.status || 0,
+        error: String(e.message || e),
+        data: null,
+      };
+    }
   }
 
   function basename(p) {
@@ -68,6 +107,7 @@
       blobUri: api.download_url || `/v1/artifacts/${encodeURIComponent(api.digest)}`,
       releaseId: api.release_id,
       fingerprint: (api.runtime_fingerprint_digest || "").slice(0, 16),
+      path: api.path,
     };
   }
 
@@ -87,6 +127,7 @@
       label,
       updateId: api.update_id,
       storageUri: api.download_url || `/v1/artifacts/${encodeURIComponent(api.digest)}`,
+      path: api.path,
     };
   }
 
@@ -95,29 +136,121 @@
       fetchJson("/v1/candidates?lane=staging"),
       fetchJson("/v1/candidates?lane=production"),
     ]);
-    const list = [
+    return [
       ...(staging.candidates || []).map((c) => mapHostCandidate(c, "test")),
       ...(production.candidates || []).map((c) => mapHostCandidate(c, "production")),
     ];
-    return list;
   }
 
   async function fetchJsBundles(moduleId) {
     const [staging, production] = await Promise.all([
-      fetchJson(`/v1/js-updates?lane=staging${moduleId ? `&module=${encodeURIComponent(moduleId)}` : ""}`),
-      fetchJson(`/v1/js-updates?lane=production${moduleId ? `&module=${encodeURIComponent(moduleId)}` : ""}`),
+      fetchJson(
+        `/v1/js-updates?lane=staging${moduleId ? `&module=${encodeURIComponent(moduleId)}` : ""}`,
+      ),
+      fetchJson(
+        `/v1/js-updates?lane=production${moduleId ? `&module=${encodeURIComponent(moduleId)}` : ""}`,
+      ),
     ]);
-    const list = [
+    return [
       ...(staging.candidates || []).map((c) => mapJsBundle(c, "test")),
       ...(production.candidates || []).map((c) => mapJsBundle(c, "production")),
     ];
-    return list;
   }
 
   async function fetchDependencyManifest() {
     const res = await fetch("/v1/dependency-manifest", { headers: authHeaders() });
     if (!res.ok) return { dependencies: [], version_labels: {} };
     return res.json();
+  }
+
+  async function fetchHealth() {
+    return fetchJsonSoft("/health");
+  }
+
+  async function fetchReady() {
+    return fetchJsonSoft("/ready");
+  }
+
+  async function fetchService() {
+    return fetchJsonSoft("/v1/service");
+  }
+
+  async function fetchRollouts() {
+    return fetchJsonSoft("/v1/rollouts");
+  }
+
+  async function fetchDevices() {
+    return fetchJsonSoft("/v1/devices");
+  }
+
+  function rolloutPercent(rollout) {
+    if (!rollout) return null;
+    if (rollout.phase === "full") return 100;
+    const steps = rollout.steps || [];
+    const idx = typeof rollout.step_index === "number" ? rollout.step_index : -1;
+    if (idx < 0 || !steps[idx]) return 0;
+    return steps[idx].percent;
+  }
+
+  /** Aggregate CP status for Overview page. */
+  async function fetchOverviewSnapshot() {
+    const [health, ready, service, hostsSt, hostsPr, jsSt, jsPr, rollouts, devices] =
+      await Promise.all([
+        fetchHealth(),
+        fetchReady(),
+        fetchService(),
+        fetchJsonSoft("/v1/candidates?lane=staging"),
+        fetchJsonSoft("/v1/candidates?lane=production"),
+        fetchJsonSoft("/v1/js-updates?lane=staging"),
+        fetchJsonSoft("/v1/js-updates?lane=production"),
+        fetchRollouts(),
+        fetchDevices(),
+      ]);
+
+    const hostStaging = hostsSt.ok ? hostsSt.data.candidates || [] : [];
+    const hostProd = hostsPr.ok ? hostsPr.data.candidates || [] : [];
+    const jsStaging = jsSt.ok ? jsSt.data.candidates || [] : [];
+    const jsProd = jsPr.ok ? jsPr.data.candidates || [] : [];
+
+    const modules = new Set();
+    for (const c of [...jsStaging, ...jsProd]) {
+      if (c.business_module) modules.add(c.business_module);
+    }
+
+    const rolloutList = rollouts.ok ? rollouts.data.rollouts || [] : [];
+    const deviceMap = devices.ok ? devices.data.devices || {} : {};
+
+    return {
+      health,
+      ready,
+      service,
+      lanes: {
+        staging: {
+          hosts: hostStaging.length,
+          js: jsStaging.length,
+          hostOk: hostsSt.ok,
+          jsOk: jsSt.ok,
+          hostError: hostsSt.error,
+          jsError: jsSt.error,
+        },
+        production: {
+          hosts: hostProd.length,
+          js: jsProd.length,
+          hostOk: hostsPr.ok,
+          jsOk: jsPr.ok,
+          hostError: hostsPr.error,
+          jsError: jsPr.error,
+        },
+      },
+      modules: [...modules].sort(),
+      rollouts: rolloutList.map((r) => ({
+        ...r,
+        percent: rolloutPercent(r),
+      })),
+      devices: deviceMap,
+      deviceCount: Object.keys(deviceMap).length,
+      fetchedAt: new Date().toISOString(),
+    };
   }
 
   function mapRelationShell(api, kind, platform) {
@@ -223,7 +356,10 @@
       world.listFilter = "test";
       world.persona = "devqa";
     }
-    const msg = `已接分发 API（${lane}）：${list.length} 个宿主装包候选`;
+    const msg =
+      list.length === 0
+        ? `已接分发 API（${lane}）：registry 无宿主候选 — 用 ship build / release 写入`
+        : `已接分发 API（${lane}）：${list.length} 个宿主装包候选`;
     if (typeof log === "function") log(world, msg);
     world.lastMsg = msg;
     return world;
@@ -255,7 +391,36 @@
       world.listFilter = "test";
       world.persona = "devqa";
     }
-    const msg = `已接分发 API（${lane}）：${list.length} 个离线包（module=${world.moduleId}）`;
+
+    // Overlay live rollout state from CP when available
+    try {
+      const rr = await fetchRollouts();
+      if (rr.ok && Array.isArray(rr.data.rollouts)) {
+        const active = rr.data.rollouts.find(
+          (r) =>
+            r.business_module === world.moduleId ||
+            r.digest === world.selectedDigest ||
+            r.digest === world.activeDigest,
+        );
+        if (active) {
+          world.rollout = {
+            digest: active.digest,
+            percent: rolloutPercent(active) ?? 0,
+            step: active.phase || "idle",
+            phase: active.phase,
+            update_id: active.update_id,
+            live: true,
+          };
+        }
+      }
+    } catch {
+      /* keep local rollout state */
+    }
+
+    const msg =
+      list.length === 0
+        ? `已接分发 API（${lane}）：无离线包 — ship update/sign/release 后刷新`
+        : `已接分发 API（${lane}）：${list.length} 个离线包（module=${world.moduleId}）`;
     if (typeof log === "function") log(world, msg);
     world.lastMsg = msg;
     return world;
@@ -267,6 +432,13 @@
     fetchHostCandidates,
     fetchJsBundles,
     fetchDependencyManifest,
+    fetchHealth,
+    fetchReady,
+    fetchService,
+    fetchRollouts,
+    fetchDevices,
+    fetchOverviewSnapshot,
+    rolloutPercent,
     hydrateHostWorld,
     hydrateJsWorld,
     hydrateRelationWorld,

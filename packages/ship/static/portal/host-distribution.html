@@ -4,6 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>宿主装包台（接分发 API）</title>
+  <script src="/portal/portal-chrome.js"></script>
   <script src="/portal/portal-live.js"></script>
   <script src="/portal/portal-api.js"></script>
   <style>
@@ -526,7 +527,7 @@ function renderNav(w) {
       <button id="plat-ios" class="${w.platform === "ios" ? "active" : ""}">iOS</button>
     </div>
     <div class="group">说明</div>
-    <p class="hint">测试包 = staging/内测；生产包 = production。壳上有哪些离线包见「壳↔包关系」。</p>
+    <p class="hint">测试包 = staging/内测；生产包 = production。壳构建/装机仍走 CLI：<code>ship build</code> · <code>ship release --install</code>。产物通常在应用仓 <code>.rn/delivery/artifacts/</code>。</p>
   `;
   document.querySelectorAll("#side-nav [data-view]").forEach((b) => {
     b.onclick = () => {
