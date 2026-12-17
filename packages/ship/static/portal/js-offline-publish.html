@@ -4,6 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>离线包发布台（接分发 API）</title>
+  <script src="/portal/portal-chrome.js"></script>
   <script src="/portal/portal-live.js"></script>
   <script src="/portal/portal-api.js"></script>
   <style>
@@ -96,21 +97,21 @@
 </head>
 <body>
   <div class="banner">
-    <strong>产品门户 · LIVE</strong>
-    <span id="live-banner">制品列表来自 <code>/v1/js-updates</code> registry；check/下载/在用为本地模拟统计。</span>
+    <strong>离线包工作台 · 怎么用</strong>
+    <span id="live-banner">左侧选模块 →「全量包列表」看<strong>真实</strong>版本；「灰度 / Kill」可对接真实晋级（需访问令牌）。「模拟一批 check」只是演示，运维请忽略。打包签名用 <code>ship update</code> / <code>sign</code> / <code>release</code>。</span>
   </div>
   <header class="app">
     <div>
-      <h1>离线包发布控制台 · JS 列车</h1>
-      <div class="sub">发版面 / 装测验证 / 生产用量 — module 级 · CP 持策略</div>
+      <h1>离线包（JS / OTA）</h1>
+      <div class="sub">看各模块预发与生产版本；在此做灰度步进与晋级。构建与签名不在本页。</div>
     </div>
     <div class="hdr-actions">
       <div class="persona" id="persona">
-        <button type="button" data-persona="ops">发版运维</button>
-        <button type="button" data-persona="devqa" class="on">开发/测试拉包</button>
+        <button type="button" data-persona="ops" class="on">日常运维</button>
+        <button type="button" data-persona="devqa">装测演示</button>
       </div>
-      <button class="primary" id="btn-seed">模拟一批 check/在用</button>
-      <button class="ghost" id="btn-reset">重置</button>
+      <button class="ghost" id="btn-seed" title="仅演示，不写真实设备">（演示）模拟用量数字</button>
+      <button class="ghost" id="btn-reset">重置演示数据</button>
     </div>
   </header>
   <div class="layout">
@@ -621,7 +622,7 @@ function renderNav(w) {
           `<button data-mod="${id}" class="${w.moduleId === id ? "active" : ""}">${id}</button>`,
       )
       .join("")}
-    <p class="hint" style="margin-top:0.75rem">测试包 = staging 验证；生产包 = 灰度/全量。强制拉包仅用于装测。壳↔包完整图见关系视图。</p>
+    <p class="hint" style="margin-top:0.75rem">测试包 = staging；生产包 = 灰度/全量。签名/update 仍走 CLI：<code>ship update</code> · <code>ship sign</code> · <code>ship release</code>。本页可 promote / rollout（需 Bearer）。</p>
   `;
   document.querySelectorAll("#side-nav [data-view]").forEach((b) => {
     b.onclick = () => {

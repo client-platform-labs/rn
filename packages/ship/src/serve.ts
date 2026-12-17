@@ -396,7 +396,17 @@ export function createControlPlane(options: {
           url.pathname === "/portal"
             ? ""
             : url.pathname.slice("/portal/".length);
-        if (sub === "" || sub === "host") {
+        // Ops console IA: Overview | Host ops | JS (prototype until js-ops lands).
+        if (sub === "" || sub === "overview") {
+          sendHtml(res, 200, loadPortalHtml("overview.html"));
+          return;
+        }
+        if (sub === "host") {
+          sendHtml(res, 200, loadPortalHtml("host-ops.html"));
+          return;
+        }
+        // Map E high-fidelity demo — not the ops entry.
+        if (sub === "host-lab") {
           sendHtml(res, 200, loadPortalHtml("host-distribution.html"));
           return;
         }
@@ -1453,11 +1463,15 @@ function printBanner(handle: ControlPlaneHandle, label: string): void {
   console.error(
     `  service: ${CP_SERVICE_NAME} mode=${serviceMode} storage=${storage}`,
   );
-  console.error("  GET  /v1/service | /health");
+  console.error("  GET  /v1/service | /health | /ready");
   console.error("  GET  /  (thin CP Web console)");
+  console.error(
+    "  GET  /portal/ | /portal/overview | /portal/host | /portal/js  (ops portal)",
+  );
   console.error("  GET  /v1/candidates?lane=  (host APK + download_url)");
   console.error("  GET  /v1/artifacts/:digest  (Map E host download)");
   console.error("  GET  /v1/js-updates?lane=&module=  (Map E JS train)");
+  console.error("  GET  /v1/rollouts  (gray rollout states)");
   console.error("  GET|PUT /v1/dependency-manifest (Map E deps)");
   console.error(
     "  GET  /v1/devices | GET|PUT /v1/devices/:serial/lane (C6.3 grey slice)",

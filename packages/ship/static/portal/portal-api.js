@@ -1,11 +1,19 @@
 /**
  * Map E — portal mutating actions against Distribution API.
+ * Token: localStorage / sessionStorage `rn_cp_token` (via PortalChrome when present).
  */
 (function (global) {
   const TOKEN_KEY = "rn_cp_token";
 
   function token() {
-    return sessionStorage.getItem(TOKEN_KEY) || "";
+    if (global.PortalChrome && typeof global.PortalChrome.getToken === "function") {
+      return global.PortalChrome.getToken();
+    }
+    try {
+      return localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY) || "";
+    } catch {
+      return "";
+    }
   }
 
   function headers() {
@@ -25,6 +33,9 @@
     if (text.includes("attach SBOM")) {
       return "晋级失败：需先 sign（SBOM 证据缺失）";
     }
+    if (/401|unauthorized/i.test(text)) {
+      return "401：请在顶栏填写与 RN_CP_TOKEN 一致的 Bearer";
+    }
     return text;
   }
 
@@ -35,13 +46,31 @@
       body: JSON.stringify(body ?? {}),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(formatError(data.error || res.statusText));
+    if (!res.ok) {
+      const err = data.error || res.statusText || String(res.status);
+      throw new Error(formatError(res.status === 401 ? "401 unauthorized" : err));
+    }
     return data;
   }
 
   global.PortalApi = {
     setToken(t) {
-      sessionStorage.setItem(TOKEN_KEY, String(t || "").trim());
+      if (global.PortalChrome && typeof global.PortalChrome.setToken === "function") {
+        global.PortalChrome.setToken(t);
+        return;
+      }
+      const v = String(t || "").trim();
+      try {
+        if (v) {
+          localStorage.setItem(TOKEN_KEY, v);
+          sessionStorage.setItem(TOKEN_KEY, v);
+        } else {
+          localStorage.removeItem(TOKEN_KEY);
+          sessionStorage.removeItem(TOKEN_KEY);
+        }
+      } catch {
+        /* ignore */
+      }
     },
     token,
     formatError,

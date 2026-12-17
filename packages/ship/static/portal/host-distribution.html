@@ -4,6 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>宿主装包台（接分发 API）</title>
+  <script src="/portal/portal-chrome.js"></script>
   <script src="/portal/portal-live.js"></script>
   <script src="/portal/portal-api.js"></script>
   <style>
@@ -102,21 +103,21 @@
 </head>
 <body>
   <div class="banner">
-    <strong>产品门户 · LIVE</strong>
-    <span id="live-banner">制品列表来自 <code>/v1/candidates</code> registry；下载/在用/装机为本地模拟统计。</span>
+    <strong>壳工作台 · 怎么用</strong>
+    <span id="live-banner">左侧点「全量包列表」看<strong>真实</strong>可装壳。右上「模拟一批装机」只是演示数字，运维请忽略。构建壳请用命令行 <code>ship build</code> / <code>ship release --install</code>。</span>
   </div>
   <header class="app">
     <div>
-      <h1>宿主装包台 · Distribution Console</h1>
-      <div class="sub">发版面 / 装测面 / 生产用量 — 同一 CP candidates 投影</div>
+      <h1>壳（宿主安装包）</h1>
+      <div class="sub">看预发/生产有哪些 APK·IPA，选中后按右侧说明装测。构建与签名不在本页。</div>
     </div>
     <div class="hdr-actions">
       <div class="persona" id="persona">
-        <button type="button" data-persona="ops" class="on">发版运维</button>
-        <button type="button" data-persona="devqa">开发/测试装包</button>
+        <button type="button" data-persona="ops" class="on">日常运维</button>
+        <button type="button" data-persona="devqa">装测演示</button>
       </div>
-      <button class="primary" id="btn-seed-traffic">模拟一批装机/心跳</button>
-      <button class="ghost" id="btn-reset">重置数据</button>
+      <button class="ghost" id="btn-seed-traffic" title="仅演示，不写真实设备">（演示）模拟装机数字</button>
+      <button class="ghost" id="btn-reset">重置演示数据</button>
     </div>
   </header>
   <div class="layout">
@@ -526,7 +527,7 @@ function renderNav(w) {
       <button id="plat-ios" class="${w.platform === "ios" ? "active" : ""}">iOS</button>
     </div>
     <div class="group">说明</div>
-    <p class="hint">测试包 = staging/内测；生产包 = production。壳上有哪些离线包见「壳↔包关系」。</p>
+    <p class="hint">测试包 = staging/内测；生产包 = production。壳构建/装机仍走 CLI：<code>ship build</code> · <code>ship release --install</code>。产物通常在应用仓 <code>.rn/delivery/artifacts/</code>。</p>
   `;
   document.querySelectorAll("#side-nav [data-view]").forEach((b) => {
     b.onclick = () => {

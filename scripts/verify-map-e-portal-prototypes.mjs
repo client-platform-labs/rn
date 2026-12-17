@@ -38,20 +38,45 @@ await new Promise((r) => setTimeout(r, 900));
 try {
   const base = `http://127.0.0.1:${port}`;
 
+  const overviewHtml = await (await fetch(`${base}/portal/`)).text();
+  step(
+    "GET /portal/ overview",
+    overviewHtml.includes("portal-live.js") &&
+      overviewHtml.includes("portal-chrome.js") &&
+      (overviewHtml.includes("发布台") || overviewHtml.includes("今天状态")),
+  );
+
   const hostHtml = await (await fetch(`${base}/portal/host`)).text();
   step(
-    "GET /portal/host",
-    hostHtml.includes("portal-live.js") && hostHtml.includes("产品门户"),
+    "GET /portal/host ops",
+    hostHtml.includes("portal-live.js") &&
+      hostHtml.includes("portal-chrome.js") &&
+      hostHtml.includes("壳装包台") &&
+      hostHtml.includes("/v1/candidates"),
+  );
+
+  const hostLab = await (await fetch(`${base}/portal/host-lab`)).text();
+  step(
+    "GET /portal/host-lab prototype",
+    hostLab.includes("portal-live.js") && hostLab.includes("模拟"),
   );
 
   const jsHtml = await (await fetch(`${base}/portal/js`)).text();
   step(
     "GET /portal/js",
-    jsHtml.includes("portal-live.js") && jsHtml.includes("离线包发布"),
+    jsHtml.includes("portal-live.js") &&
+      jsHtml.includes("portal-chrome.js") &&
+      jsHtml.includes("离线包发布"),
   );
 
   const liveJs = await (await fetch(`${base}/portal/portal-live.js`)).text();
-  step("GET /portal/portal-live.js", liveJs.includes("hydrateHostWorld"));
+  step(
+    "GET /portal/portal-live.js",
+    liveJs.includes("hydrateHostWorld") && liveJs.includes("fetchOverviewSnapshot"),
+  );
+
+  const chromeJs = await (await fetch(`${base}/portal/portal-chrome.js`)).text();
+  step("GET /portal/portal-chrome.js", chromeJs.includes("PortalChrome"));
 
   const relation = await (
     await fetch(`${base}/portal/shell-bundle-relation.html`)
@@ -88,7 +113,7 @@ try {
   }
 
   console.log("\nverify-map-e-portal-prototypes: PASS");
-  console.log(`Open: ${base}/portal/host · ${base}/portal/js`);
+  console.log(`Open: ${base}/portal/ · ${base}/portal/host · ${base}/portal/js`);
 } finally {
   proc.kill("SIGTERM");
 }
